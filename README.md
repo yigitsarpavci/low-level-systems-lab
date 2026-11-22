@@ -1,14 +1,10 @@
 # Low-Level Systems & Computer Architecture Lab
 
-[![Security: CodeQL | Dependabot](https://img.shields.io/badge/Security-CodeQL%20%7C%20Dependabot%20%7C%20Secret%20scanning-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![CI](https://github.com/yigitsarpavci/low-level-systems-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/yigitsarpavci/low-level-systems-lab/actions/workflows/ci.yml)
+[![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![ISA: x86-64 | RISC-V](https://img.shields.io/badge/ISA-x86--64%20%7C%20RISC--V-red)](#lab-modules-overview)
-[![Simulation: Spike | Verilator](https://img.shields.io/badge/Simulation-Spike%20%7C%20Verilator-green)](#lab-modules-overview)
-[![Language: C11](https://img.shields.io/badge/Language-C11-00599C?logo=c&logoColor=white)](#3-unix-command-interpreter-03-unix-command-interpreter)
-[![Platform: Linux Syscalls](https://img.shields.io/badge/Platform-Linux%20Kernel%20Syscalls-FCC624?logo=linux&logoColor=black)](#1-zero-libc-x86-64-cpu-scheduler-01-x86-64-cpu-scheduler)
 
-A laboratory of low-level systems programming implementations, bare-metal simulators, compiler optimization benchmarks, processor pipeline analyses, and cache hierarchy evaluations across **x86-64**, **ARM64**, and **RISC-V** architectures. Focuses on zero-dependency `libc` bypasses, raw Linux kernel syscalls, custom linker scripts, recursive descent command interpreters, 5-stage pipeline hazard resolution, and set-associative L1/L2 cache design.
+Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RV32I pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) and RISC-V, 5-stage RISC-V pipeline hazard and L1/L2 cache studies in Verilator, and a POSIX IPC game subsystem built on FIFOs, signals and `dlopen` hot-swapping. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator and CoreMark studies need their simulators and are reproduced locally.
 
 ---
 
@@ -56,7 +52,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 - **Algorithm:** Greedy graph routing under strict fuel constraints, manual ABI stack framing, and instruction-efficient arithmetic without hardware M-extension.
 
 ### 3. Unix Command Interpreter (`03-unix-command-interpreter`)
-- **Philosophy:** A robust C11 command interpreter with a clean modular separation between tokenizer, recursive descent parser, state management, and execution.
+- **Philosophy:** A C11 command interpreter with a clean modular separation between tokenizer, recursive descent parser, state management, and execution.
 - **Grammar & Parsing:** Custom parser handling command sequences, token lookaheads, and grammar backtracking for ambiguous syntax constructs.
 - **Verification:** Strict `-std=c11 -Wall -Wextra -pedantic` compliance validated against an automated Python grading harness.
 
@@ -85,6 +81,14 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 - **Runtime Hot-Swapping:** The FIFO layer lives in `libfifo_management.so`, loaded with `dlopen(RTLD_NOW)` and bound through `dlsym`, so the controller can be replaced without relinking the engine.
 - **Verification:** A dependency-free C test suite (`make test`, 443 checks) covers the ring buffer, signal delivery, FIFO decoding, the dynamic loader and `dispatch()`; it runs in GitHub Actions.
 - **Origin:** Built on the CMPE 322 (Operating Systems) game skeleton; the student implementation lives in `implementation/`. It started as a standalone repository and was merged into this lab.
+
+---
+
+## Scope & Limitations
+
+- The x86-64 scheduler targets Linux syscalls and does not run on macOS; the RISC-V modules need Spike, Verilator or the CORE-V Wally toolchain.
+- CoreMark numbers come from one Apple M2 laptop and one simulated RISC-V core; they show relative effects of compiler flags and extensions, not absolute hardware performance.
+- The pipeline and cache studies analyse an existing open-source core (CORE-V Wally) rather than a processor designed here.
 
 ---
 
