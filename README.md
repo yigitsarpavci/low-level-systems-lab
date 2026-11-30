@@ -4,7 +4,7 @@
 [![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RV32I pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) and RISC-V, 5-stage RISC-V pipeline hazard and L1/L2 cache studies in Verilator, and a POSIX IPC game subsystem built on FIFOs, signals and `dlopen` hot-swapping. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator and CoreMark studies need their simulators and are reproduced locally.
+Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RV32I pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) and RISC-V, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, and a POSIX IPC game subsystem built on FIFOs, signals and `dlopen` hot-swapping. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator and CoreMark studies need their simulators and are reproduced locally.
 
 ---
 
@@ -72,7 +72,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 - **Philosophy:** Architectural and RTL evaluation of the Harvard L1 Instruction (`I$`) and Data (`D$`) caches and multi-level memory hierarchy design on the **CORE-V Wally (`rv32gc`)** processor.
 - **Set-Associative Organization:** Evaluates 4-way set-associative L1 `I$` and `D$` configurations ($16\text{ KB}$ capacity per cache, 64 sets/way, 512-bit / 64-byte cache lines, 16-beat AHB burst fills).
 - **Write-Back Consistency:** Analyzes per-line dirty bit tracking, write-allocate store-miss merging, and eviction write-backs versus write-through policies.
-- **Unified L2 Architecture:** Details the RTL design choices for introducing a unified, Physically Indexed Physically Tagged (PIPT) L2 cache across Wally's `IFU`, `LSU`, `EBU`, and `Uncore` subsystems.
+- **Unified L2 Design (not implemented):** Details the RTL design choices for introducing a unified, Physically Indexed Physically Tagged (PIPT) L2 cache across Wally's `IFU`, `LSU`, `EBU`, and `Uncore` subsystems.
 
 ### 7. Linux IPC Game Subsystem (`07-linux-ipc-game-subsystem`)
 - **Philosophy:** Decouples a 60 FPS `ncurses` space-shooter engine from its input controllers using only POSIX primitives: no threads, no shared memory, no link-time coupling.
