@@ -4,7 +4,7 @@
 [![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RV32I pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) and RISC-V, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, and a POSIX IPC game subsystem built on FIFOs, signals and `dlopen` hot-swapping. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator and CoreMark studies need their simulators and are reproduced locally.
+Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RISC-V pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) with a RISC-V ISA extension analysis, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, and a POSIX IPC game subsystem built on FIFOs, signals, and `dlopen` hot-swapping. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator, and CoreMark studies need their simulators or host toolchain and are reproduced locally.
 
 ---
 
@@ -22,73 +22,72 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 | Module | Architecture / Language | Execution Target | Core Concepts |
 |---|---|---|---|
 | **[01. Zero-Libc x86-64 CPU Scheduler](./01-x86-64-cpu-scheduler)** | x86-64 GNU Assembly | Linux Kernel (Direct Syscalls) | FCFS, SJF, SRTF, Priority First, Round Robin |
-| **[02. Bare-Metal RISC-V Navigator](./02-bare-metal-riscv-simulator)** | RISC-V Assembly (RV32I) | Spike ISA Simulator (Bare-Metal) | Custom Linker Script (`.ld`), HTIF Driver, ABI Stack Framing |
-| **[03. Unix Command Interpreter](./03-unix-command-interpreter)** | C11, POSIX Shell | Linux / Unix | Recursive Descent Parser, Grammar Backtracking, State Execution |
-| **[04. CoreMark Performance Profiling](./04-coremark-performance-profiling)** | C11, Clang/LLVM, GCC | Apple Silicon (M2 ARM64) & RISC-V | Compiler Flags (`-O0` to `-Ofast`), ISA Extensions (M, C, GC), ILP |
-| **[05. RISC-V Pipeline & Hazard Analysis](./05-riscv-pipeline-hazard-analysis)** | RISC-V Assembly (RV32I), SystemVerilog | Verilator & GTKWave | 5-Stage Pipeline, Data Forwarding, Load-Use Stalls, Branch Flushing |
-| **[06. RISC-V Cache & Memory Hierarchy Analysis](./06-riscv-cache-hierarchy-analysis)** | RISC-V (RV32GC), SystemVerilog RTL | CORE-V Wally | Harvard L1 I\$/D\$, Write-Back vs. Write-Through, Unified PIPT L2 Design |
-| **[07. Linux IPC Game Subsystem](./07-linux-ipc-game-subsystem)** | C11, POSIX, Bash | Linux / POSIX.1-2008 | Non-Blocking FIFOs, POSIX Signals, `dlopen`/`dlsym` Hot-Swapping, Lock-Free Ring Buffer, `fork`/`exec` |
+| **[02. Bare-Metal RISC-V Navigator](./02-bare-metal-riscv-simulator)** | RISC-V Assembly (RV32I + M) | Spike ISA Simulator (Bare-Metal) | Custom Linker Script (`.ld`), Calling Conventions, Greedy Routing |
+| **[03. Unix Command Interpreter](./03-unix-command-interpreter)** | C11, POSIX | Linux / Unix | Recursive Descent Parser, Grammar Backtracking, State Execution |
+| **[04. CoreMark Performance Profiling](./04-coremark-performance-profiling)** | C, Python, Clang/LLVM | Apple Silicon (M2 ARM64) | Compiler Flags (`-O0` to `-Ofast`), CoreMark/MHz, RISC-V ISA Extension Analysis |
+| **[05. RISC-V Pipeline & Hazard Analysis](./05-riscv-pipeline-hazard-analysis)** | RISC-V Assembly (RV32I), SystemVerilog | Verilator & GTKWave | 5-Stage Pipeline, Data Forwarding, Load-Use Stalls, Jump Flushing |
+| **[06. RISC-V Cache & Memory Hierarchy Analysis](./06-riscv-cache-hierarchy-analysis)** | RISC-V (RV32GC), SystemVerilog RTL | CORE-V Wally | Harvard L1 `I$`/`D$`, Write-Back vs. Write-Through, Unified PIPT L2 Design |
+| **[07. Linux IPC Game Subsystem](./07-linux-ipc-game-subsystem)** | C11, POSIX, Bash | Linux / POSIX.1-2008 | Non-Blocking FIFOs, POSIX Signals, `dlopen`/`dlsym` Hot-Swapping, Circular Ring Buffer, `fork`/`exec` |
 
 ---
 
 ## Detailed Lab Specifications
 
 ### 1. Zero-Libc x86-64 CPU Scheduler (`01-x86-64-cpu-scheduler`)
-- **Philosophy:** Completely eliminates standard C runtime (`libc`) dependencies. Interacts directly with the Linux kernel through the `syscall` instruction.
-- **Syscall Surface:** `sys_read` (0), `sys_write` (1), `sys_open` (2), `sys_exit` (60).
+- **Design:** Eliminates standard C runtime (`libc`) dependencies and talks directly to the Linux kernel through the `syscall` instruction.
+- **Syscall Surface:** `sys_read` (0), `sys_write` (1), `sys_exit` (60).
 - **Scheduling Engines:**
   - First-Come First-Served (FCFS)
   - Shortest Job First (SJF) & Shortest Remaining Time First (SRTF)
-  - Preemptive / Non-Preemptive Priority First (PF)
+  - Preemptive Priority First (PF)
   - Quantum-driven Round Robin (RR)
-- **Internals:** Manual ASCII-to-integer conversion, buffer-managed process control blocks (PCBs), register preservation across context loops, verified by an automated Python test harness.
+- **Internals:** Manual ASCII-to-integer conversion, static `.bss` parallel arrays for up to 10 processes, register preservation across scheduling loops, and verification via an automated Python grading harness.
 
 ### 2. Bare-Metal RISC-V Navigator (`02-bare-metal-riscv-simulator`)
-- **Philosophy:** True bare-metal RV32I flight pathfinding execution with no operating system, BIOS, or standard libraries.
-- **Memory Architecture:** Custom linker scripts (`.ld`) configuring precise address spaces:
-  - `.text` ROM mapped to `0x80000000`
-  - `.data` / `.bss` RAM mapped to `0x80010000`
-- **Driver Layer:** Custom Host-Target Interface (HTIF) console driver communicating directly with the Spike ISA simulator (`tohost`/`fromhost`).
-- **Algorithm:** Greedy graph routing under strict fuel constraints, manual ABI stack framing, and instruction-efficient arithmetic without hardware M-extension.
+- **Design:** Bare-metal RISC-V flight pathfinding with no operating system, BIOS, or standard libraries.
+- **Memory Architecture:** Custom linker script (`linker.ld`) mapping:
+  - `.text` / `.rodata` ROM at `0x80000000` (64 KB)
+  - `.data` / `.bss` / `.stack` RAM at `0x80010000` (64 KB), including `tohost`/`fromhost` HTIF symbols for Spike
+- **Algorithm:** Greedy westward graph routing under fuel and airport-depot constraints, using RISC-V calling conventions and terminating via `ecall`. (Note: the assembly uses `mul` from the `M` extension; see the module README for the `Makefile` flag caveat.)
 
 ### 3. Unix Command Interpreter (`03-unix-command-interpreter`)
-- **Philosophy:** A C11 command interpreter with a clean modular separation between tokenizer, recursive descent parser, state management, and execution.
-- **Grammar & Parsing:** Custom parser handling command sequences, token lookaheads, and grammar backtracking for ambiguous syntax constructs.
-- **Verification:** Strict `-std=c11 -Wall -Wextra -pedantic` compliance validated against an automated Python grading harness.
+- **Design:** A C11 command interpreter with modular separation between tokenizer, backtracking parser, state management, and REPL loop.
+- **Grammar & Parsing:** Custom parser handling command sequences, token position tracking for whitespace rules, and grammar backtracking for ambiguous syntax constructs.
+- **Verification:** Compiled with `-std=c11 -Wall -Wextra -pedantic` and validated against 7 reference test cases with a Python grading harness.
 
 ### 4. CoreMark Performance Profiling (`04-coremark-performance-profiling`)
-- **Philosophy:** Rigorous empirical evaluation of EEMBC CoreMark v1.0 benchmark throughput across compiler optimization flags, instruction-level parallelism (ILP), and hardware execution architectures.
-- **Architectures Profiled:** Apple Silicon (M2 ARM64, Clang/LLVM) vs. RISC-V (CORE-V Wally, GCC).
-- **Optimization Analysis:** Evaluated compiler transformations from `-O0` to `-Ofast` (`-march=native`), tracking Iterations/sec, instruction count reduction, vectorization, and cache effects.
-- **ISA Extension Benchmarking:** Comparative analysis of hardware vs. software multiply/divide and code density across RISC-V extensions (RV32I, RV32IM, RV32IMC, RV32GC, RV64I), automated via Python test harnesses.
+- **Design:** Empirical evaluation of EEMBC CoreMark v1.0 throughput across 8 compiler flag configurations on Apple Silicon, paired with a theoretical RISC-V ISA extension analysis for CORE-V Wally.
+- **Measured Host:** Apple Silicon (M2 ARM64, Apple Clang/LLVM 21.0.0), automated via `scripts/run_benchmarks.py` (5 runs per configuration).
+- **Optimization Analysis:** Evaluates flags from `-O0` to `-Ofast` and `-march=native`, tracking Iterations/sec, standard deviation, speedup, and CoreMark/MHz.
+- **RISC-V ISA Extension Analysis:** Architectural comparison of RV32I, RV32IM, RV32IMC, RV32GC, and RV64I trade-offs and performance hypotheses for CORE-V Wally.
 
 ### 5. RISC-V Pipeline & Hazard Analysis (`05-riscv-pipeline-hazard-analysis`)
-- **Philosophy:** Cycle-by-cycle waveform analysis of a 5-stage pipelined RISC-V (`rv32i`) processor (Fetch, Decode, Execute, Memory, Writeback) using **Verilator** and **GTKWave**.
-- **Control Hazards:** Traces static predict-not-taken branch evaluation in the Execute stage and two-cycle pipeline flushing of wrong-path instructions when a branch is taken.
-- **Data Forwarding:** Verifies zero-stall read-after-write (RAW) hazard resolution by forwarding results from the Writeback stage directly back to the ALU inputs.
-- **Load-Use Stalls:** Custom bare-metal RV32I assembly testbench (`lw` immediately followed by a dependent `add`) demonstrating a single-cycle pipeline stall and bubble insertion before forwarding the loaded word.
+- **Design:** Cycle-by-cycle waveform analysis of a 5-stage pipelined RISC-V (`rv32i`) processor (Fetch, Decode, Execute, Memory, Writeback) on **CORE-V Wally** using **Verilator** and **GTKWave**.
+- **Control Hazards:** Traces speculative sequential fetching (`PCF + 4`) and two-cycle pipeline flushing (`FlushD`/`FlushE`) of wrong-path instructions when an unconditional jump resolves in Execute.
+- **Data Forwarding:** Verifies zero-stall read-after-write (RAW) hazard resolution by forwarding `lw` results from Writeback directly to ALU inputs in Execute (`W -> E`).
+- **Load-Use Stalls:** Custom bare-metal RV32I assembly testbench (`lw` immediately followed by a dependent `add`) demonstrating a single-cycle front-end stall (`StallF = 1`) and `E`-stage bubble insertion before forwarding the loaded word.
 
 ### 6. RISC-V Cache & Memory Hierarchy Analysis (`06-riscv-cache-hierarchy-analysis`)
-- **Philosophy:** Architectural and RTL evaluation of the Harvard L1 Instruction (`I$`) and Data (`D$`) caches and multi-level memory hierarchy design on the **CORE-V Wally (`rv32gc`)** processor.
+- **Design:** Architectural and RTL evaluation of the Harvard L1 Instruction (`I$`) and Data (`D$`) caches and multi-level memory hierarchy design on **CORE-V Wally (`rv32gc`)**.
 - **Set-Associative Organization:** Evaluates 4-way set-associative L1 `I$` and `D$` configurations ($16\text{ KB}$ capacity per cache, 64 sets/way, 512-bit / 64-byte cache lines, 16-beat AHB burst fills).
 - **Write-Back Consistency:** Analyzes per-line dirty bit tracking, write-allocate store-miss merging, and eviction write-backs versus write-through policies.
 - **Unified L2 Design (not implemented):** Details the RTL design choices for introducing a unified, Physically Indexed Physically Tagged (PIPT) L2 cache across Wally's `IFU`, `LSU`, `EBU`, and `Uncore` subsystems.
 
 ### 7. Linux IPC Game Subsystem (`07-linux-ipc-game-subsystem`)
-- **Philosophy:** Decouples a 60 FPS `ncurses` space-shooter engine from its input controllers using only POSIX primitives: no threads, no shared memory, no link-time coupling.
-- **Non-Blocking FIFO Dispatch:** Commands arrive over an `O_RDWR | O_NONBLOCK` named pipe (never signals EOF when a writer disconnects) and are drained into a bounded lock-free ring buffer once per frame.
-- **Signals & Processes:** Reentrancy-safe `sigaction` handlers turn `SIGUSR1`/`SIGTERM` into pause/quit ops; shield and gather workers are spawned with `fork()` + `execl()` and reaped with `waitpid(-1, WNOHANG)`.
-- **Runtime Hot-Swapping:** The FIFO layer lives in `libfifo_management.so`, loaded with `dlopen(RTLD_NOW)` and bound through `dlsym`, so the controller can be replaced without relinking the engine.
-- **Verification:** A dependency-free C test suite (`make test`, 443 checks) covers the ring buffer, signal delivery, FIFO decoding, the dynamic loader and `dispatch()`; it runs in GitHub Actions.
-- **Origin:** Built on the CMPE 322 (Operating Systems) game skeleton; the student implementation lives in `implementation/`. It started as a standalone repository and was merged into this lab.
+- **Design:** Decouples a 60 FPS `ncurses` space-shooter engine from its input controllers using POSIX primitives: no threads, no shared memory, and no link-time coupling to the FIFO library.
+- **Non-Blocking FIFO Dispatch:** Commands arrive over an `O_RDWR | O_NONBLOCK` named pipe (preventing EOF when a writer disconnects) and are drained into a bounded 64-entry circular ring buffer once per poll cycle.
+- **Signals & Processes:** `sigaction` handlers convert `SIGUSR1`/`SIGTERM` into pause/quit ops; `shield` and `gather` workers are spawned with `fork()` + `execl()` and reaped with `waitpid(-1, NULL, WNOHANG)`.
+- **Runtime Hot-Swapping:** The FIFO layer lives in `libfifo_management.so`, loaded with `dlopen(RTLD_NOW)` and bound through `dlsym`, so it can be replaced without relinking the engine.
+- **Verification:** A dependency-free C test suite (`make test`, 443 checks) covers the ring buffer, signal delivery, FIFO decoding, the dynamic loader, and `dispatch()`; it runs in GitHub Actions.
+- **Origin:** Built on the CMPE 322 (Operating Systems) game skeleton; the student implementation lives in `2D_SPACE_SHOOTER/implementation/`. It started as a standalone repository and was merged into this lab.
 
 ---
 
 ## Scope & Limitations
 
-- The x86-64 scheduler targets Linux syscalls and does not run on macOS; the RISC-V modules need Spike, Verilator or the CORE-V Wally toolchain.
-- CoreMark numbers come from one Apple M2 laptop and one simulated RISC-V core; they show relative effects of compiler flags and extensions, not absolute hardware performance.
-- The pipeline and cache studies analyse an existing open-source core (CORE-V Wally) rather than a processor designed here.
+- The x86-64 scheduler targets Linux syscalls and does not run on macOS; the RISC-V modules need Spike, Verilator, or the CORE-V Wally toolchain.
+- CoreMark numbers come from one Apple M2 laptop; the RISC-V extension comparison is a theoretical projection rather than simulated runs.
+- The pipeline and cache studies analyze an existing open-source core (CORE-V Wally) rather than a processor designed here.
 
 ---
 

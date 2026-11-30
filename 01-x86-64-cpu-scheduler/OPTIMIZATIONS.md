@@ -2,13 +2,13 @@
 
 **Target:** x86-64 GNU Assembly (Linux Kernel Syscalls)
 
-This report outlines architectural optimizations and low-level refactoring strategies applicable to the `SchedSim` CPU scheduler implementation to reduce instruction footprint, eliminate branching overhead, and strengthen memory safety.
+This report outlines architectural optimizations and low-level refactoring strategies applicable to the current `SchedSim` CPU scheduler implementation (`src/schedsim.s`) to reduce instruction footprint, eliminate branching overhead, and strengthen memory safety. None of these refactorings have been applied to `src/schedsim.s` yet.
 
 ---
 
 ## 1. Code Redundancy & Modularity: Preprocessor Macros
 
-- **Current Implementation:** Multi-digit ASCII-to-integer parsing is repeated across four separate input fields (burst time, arrival time, priority, and time quantum).
+- **Current Implementation:** Multi-digit ASCII-to-integer parsing is repeated across four separate input loops in `parse_processes` (burst time, arrival time, priority, and time quantum).
 - **Optimization:** Encapsulate numeric accumulation inside an assembler macro (e.g., `.macro PARSE_INT reg`).
 - **Architectural Benefit:**
   - Enforces the DRY (Don't Repeat Yourself) principle across register-heavy parsing loops.
@@ -16,11 +16,11 @@ This report outlines architectural optimizations and low-level refactoring strat
 
 ## 2. O(1) Algorithm Dispatch: Jump Tables
 
-- **Current Implementation:** The `parse_algorithm` routine evaluates a sequential chain of `cmp` and `je` instructions to dispatch the selected scheduling policy ($O(N)$ comparisons).
-- **Optimization:** Replace conditional branch chains with an indexed 8-byte address jump table (`jmp *algo_table(,%rax,8)`).
+- **Current Implementation:** After `parse_algorithm` sets `algo_type` (0–4) by checking leading characters, `_start` evaluates a sequential chain of `cmp` and `je` instructions on `algo_type` to dispatch the selected scheduling policy ($O(N)$ comparisons).
+- **Optimization:** Replace the `_start` conditional branch chain with an indexed 8-byte address jump table (`jmp *algo_table(,%rax,8)`).
 - **Architectural Benefit:**
   - Guarantees $O(1)$ constant-time dispatch regardless of the number of scheduling policies.
-  - Eliminates branch misprediction penalties during initialization.
+  - Eliminates branch misprediction penalties during dispatch.
 
 ## 3. Memory Safety: Output Buffer Boundary Checking
 

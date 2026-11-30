@@ -10,5 +10,5 @@ Please **do not open a public issue** for security problems. Use GitHub's privat
 I aim to acknowledge reports within a few days. This is a personal portfolio project, so there is no bug bounty, but responsible reports are appreciated and will be credited if you wish.
 
 ## What is already automated
-- CodeQL code scanning, Dependabot alerts/updates and secret scanning with push protection are enabled.
-- Secrets are read from environment variables (see `.env.example`); no real credentials are committed.
+- CodeQL code scanning, Dependabot alerts/updates, and secret scanning with push protection are enabled.
+- This repository does not use API keys or credentials; no secrets are committed.

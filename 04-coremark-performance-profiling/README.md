@@ -2,16 +2,15 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Benchmark: EEMBC CoreMark](https://img.shields.io/badge/Benchmark-EEMBC%20CoreMark%20v1.0-red.svg)](https://www.eembc.org/coremark/)
-[![Target: Apple Silicon & RISC-V](https://img.shields.io/badge/Platform-Apple%20M2%20%7C%20CORE--V%20Wally-orange.svg)](#system-architecture--hardware-topology)
-[![Course: CMPE 344](https://img.shields.io/badge/Course-CMPE%20344%20Boğaziçi-purple.svg)](#overview)
+[![Platform: Apple M2](https://img.shields.io/badge/Platform-Apple%20M2%20(ARM64)-orange.svg)](#system-architecture--hardware-topology)
 
-A rigorous architectural benchmarking study and automated evaluation harness assessing compiler optimization levels (`-O0` to `-Ofast`, `-march=native`), instruction-level parallelism, and RISC-V ISA extensions using the industry-standard **EEMBC CoreMark v1.0** suite. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
+An empirical benchmarking study and automated evaluation harness measuring **EEMBC CoreMark v1.0** throughput across 8 compiler optimization configurations (`-O0` to `-Ofast` and `-march=native`) on Apple Silicon, paired with a theoretical RISC-V ISA extension analysis for **CORE-V Wally**. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
 
 ---
 
 ## Table of Contents
 - [Overview](#overview)
-- [Key Objectives](#key-objectives)
+- [Objectives](#objectives)
 - [System Architecture & Hardware Topology](#system-architecture--hardware-topology)
 - [Benchmark Configurations & Methodology](#benchmark-configurations--methodology)
 - [Empirical Performance Results](#empirical-performance-results)
@@ -20,6 +19,7 @@ A rigorous architectural benchmarking study and automated evaluation harness ass
 - [Optimization Breakdown & Microarchitectural Insights](#optimization-breakdown--microarchitectural-insights)
 - [CoreMark Workload Algorithms](#coremark-workload-algorithms)
 - [Target RISC-V ISA Extensions Analysis](#target-risc-v-isa-extensions-analysis)
+- [Known Limitations](#known-limitations)
 - [Project Structure](#project-structure)
 - [Prerequisites & Usage](#prerequisites--usage)
 - [Full Technical Report](#full-technical-report)
@@ -30,24 +30,24 @@ A rigorous architectural benchmarking study and automated evaluation harness ass
 
 ## Overview
 
-Selecting the optimal processor core and compiler configuration in embedded and general-purpose system design requires balancing computational throughput, dynamic power dissipation, and silicon footprint. Unlike legacy synthetic benchmarks (e.g., Dhrystone) that suffer from compiler over-optimization and standard library dependencies (`printf`, `malloc`), **CoreMark** isolates genuine integer CPU pipeline performance through carefully bounded, deterministic algorithms.
+Selecting a processor core and compiler configuration in embedded and general-purpose systems requires balancing computational throughput, dynamic power, and silicon area. Unlike legacy synthetic benchmarks (such as Dhrystone) that suffer from compiler over-optimization and standard library dependencies (`printf`, `malloc`), **CoreMark** isolates integer CPU pipeline performance through bounded, deterministic algorithms.
 
-This repository provides an automated benchmarking harness across 8 compiler configurations, empirical performance data with statistical rigor, and an in-depth architectural evaluation establishing baseline metrics for subsequent evaluation on the configurable **CORE-V Wally RISC-V processor**.
+This module provides an automated Python benchmark runner across 8 compiler flag configurations on an Apple M2 host, recorded run-by-run JSON results, and an architectural analysis establishing hypotheses for subsequent evaluation on the **CORE-V Wally RISC-V processor**.
 
 ---
 
-## Key Objectives
+## Objectives
 
-1. **Compiler Optimization Evaluation**: Measure raw CoreMark throughput (`Iterations/Sec`) across optimization flags (`-O0`, `-O1`, `-O2`, `-O3`, `-Ofast`, `-march=native`).
-2. **Microarchitectural Profiling**: Compute normalized **CoreMark/MHz** metrics to isolate true IPC (Instructions Per Cycle) and pipeline efficiency independent of clock frequency.
-3. **Algorithmic Dissection**: Provide technical analysis of CoreMark's 4 core integer kernels (linked list processing, matrix arithmetic, state machine handling, and CRC verification).
-4. **RISC-V Architectural Extension Mapping**: Detail instruction formats, hardware trade-offs, and area/performance impacts for **RV32I**, **RV32IM**, **RV32IMC**, **RV32GC**, and **RV64I**.
+1. **Compiler Optimization Evaluation:** Measure CoreMark throughput (`Iterations/Sec`) across 8 compiler flag configurations (`Default`, `-O0`, `-O1`, `-O2`, `-O3`, `-Ofast`, `-march=native`, `-O3 -march=native`).
+2. **Microarchitectural Normalization:** Compute **CoreMark/MHz** normalized to the Apple M2 Avalanche performance core peak clock (3492 MHz).
+3. **Algorithmic Dissection:** Document CoreMark's four integer kernels (linked list processing, matrix arithmetic, Moore state machine, and CRC verification).
+4. **RISC-V Architectural Extension Mapping:** Analyze instruction formats, hardware trade-offs, and expected performance impacts for **RV32I**, **RV32IM**, **RV32IMC**, **RV32GC**, and **RV64I** on CORE-V Wally.
 
 ---
 
 ## System Architecture & Hardware Topology
 
-All host benchmark runs were conducted bare-metal on physical hardware without hypervisor or virtualization distortion:
+All host benchmark runs were executed directly on physical hardware without virtualization:
 
 | Component | Hardware Specification |
 | :--- | :--- |
@@ -63,10 +63,10 @@ All host benchmark runs were conducted bare-metal on physical hardware without h
 
 ## Benchmark Configurations & Methodology
 
-The automated test harness ([`scripts/run_benchmarks.py`](scripts/run_benchmarks.py)) systematically evaluates 8 configurations:
-- Each configuration executes **5 independent runs** satisfying the EEMBC > 10-second rule.
-- Calibration iterations (400,000 to 600,000) are dynamically measured and validated with CRC self-checking (`seedcrc: 0xe9f5`).
-- Statistics (mean throughput, standard deviation, min/max) are extracted and saved to structured JSON.
+The automated test harness ([`scripts/run_benchmarks.py`](scripts/run_benchmarks.py)) evaluates 8 configurations:
+- Each configuration runs `make clean`, builds with `XCFLAGS` (omitted for `Default`, which uses CoreMark's base `-O2` in `PORT_CFLAGS`), and executes **5 independent runs** exceeding the EEMBC 10-second minimum duration.
+- CoreMark auto-calibrated **110,000 iterations** for `-O0` and **400,000–600,000 iterations** for the optimized configurations, with CRC self-checking (`seedcrc: 0xe9f5` reported in `report/report.tex`).
+- Mean throughput, standard deviation, min, max, per-run times, and iteration counts are written to `results/benchmark_results.json`.
 
 ---
 
@@ -78,11 +78,11 @@ The automated test harness ([`scripts/run_benchmarks.py`](scripts/run_benchmarks
 
 | Compiler Configuration | Flag / Parameter | Mean Throughput (iter/s) | Std. Dev. ($\sigma$) | Speedup vs -O0 | CoreMark/MHz |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **`-O0`** | `-O0` (Unoptimized Baseline) | **8,474.61** | 17.97 | $1.00\times$ | 2.43 |
-| **`-O1`** | `-O1` (Basic Optimization) | **34,183.66** | 379.98 | $4.03\times$ | 9.79 |
+| **`-O0`** | `XCFLAGS="-O0"` (Unoptimized Baseline) | **8,474.61** | 17.97 | $1.00\times$ | 2.43 |
+| **`-O1`** | `XCFLAGS="-O1"` (Basic Optimization) | **34,183.66** | 379.98 | $4.03\times$ | 9.79 |
 | **Default** | *Base* (`-O2` in `PORT_CFLAGS`) | **33,640.41** | 1,295.91 | $3.97\times$ | 9.63 |
 | **`-O2`** | `XCFLAGS="-O2"` (Explicit) | **34,037.43** | 469.46 | $4.02\times$ | 9.75 |
-| **`-march=native`** | `XCFLAGS="-march=native"` | **34,655.81** | 157.83 | $4.09\times$ | 9.92 |
+| **`-march=native`** | `XCFLAGS="-march=native"` (Effective `-O2 -march=native`) | **34,655.81** | 157.83 | $4.09\times$ | 9.92 |
 | **`-Ofast`** | `XCFLAGS="-Ofast"` | **34,957.08** | 310.58 | $4.12\times$ | 10.01 |
 | **`-O3 -march=native`** | `XCFLAGS="-O3 -march=native"` | **35,169.57** | 595.23 | $4.15\times$ | 10.07 |
 | **`-O3`** | `XCFLAGS="-O3"` (Peak Throughput) | **35,376.00** | 517.44 | **$4.17\times$** | **10.13** |
@@ -95,7 +95,7 @@ The automated test harness ([`scripts/run_benchmarks.py`](scripts/run_benchmarks
 
 | Configuration | Compiler Flags | Iterations / Sec | Normalized Output | Speedup vs -O0 |
 | :--- | :--- | :---: | :--- | :---: |
-| **`-O0`** | `-O0` *(Baseline)* | 8,474.61 | `████▌` (24.0%) | 1.00× |
+| **`-O0`** | `XCFLAGS="-O0"` *(Baseline)* | 8,474.61 | `████▌` (24.0%) | 1.00× |
 | **Default** | *Base* (`-O2` in `PORT_CFLAGS`) | 33,640.41 | `██████████████████` (95.1%) | 3.97× |
 | **`-O2`** | `XCFLAGS="-O2"` | 34,037.43 | `██████████████████▎` (96.2%) | 4.02× |
 | **`-O1`** | `XCFLAGS="-O1"` | 34,183.66 | `██████████████████▍` (96.6%) | 4.03× |
@@ -108,17 +108,17 @@ The automated test harness ([`scripts/run_benchmarks.py`](scripts/run_benchmarks
 
 ## Optimization Breakdown & Microarchitectural Insights
 
-1. **The Memory-Bound Penalty of `-O0`**: Disables register allocation; intermediate variables spill continuously to stack frames via `LDR`/`STR`. Execution stalls on store-to-load forwarding queues and memory pipeline latency, yielding only 2.43 CoreMark/MHz.
-2. **The $4.03\times$ Quantum Leap at `-O1`**: Static Single Assignment (SSA) form, Common Subexpression Elimination (CSE), and graph-coloring register allocation retain matrix accumulators and list pointers within ARM general-purpose registers (`X0`–`X30`), eliminating memory bus traffic.
-3. **The `-O1` vs `-O2` Plateau**: Because CoreMark's kernels are compact (e.g. pointer chasing in linked lists cannot be vectorized), standard `-O2` inlining offers marginal improvement over `-O1`.
-4. **Peak Instruction-Level Parallelism at `-O3`**: Loop unrolling and software pipelining in `core_matrix.c` amortize branch overhead, feeding the Apple M2's 8-wide out-of-order execution engine to reach **10.13 CoreMark/MHz** (compared to 2.5–3.5 for standard embedded RISC-V cores).
-5. **Architectural Tuning via `-march=native`**: Yields the tightest standard deviation ($\sigma = 157.83$), proving that microarchitecture-aligned instruction scheduling minimizes Branch Target Buffer (BTB) mispredictions.
+1. **Memory-Bound Penalty of `-O0`:** Disables register allocation; intermediate variables spill continuously to stack frames via `LDR`/`STR`, stalling on store-to-load forwarding queues and memory latency (2.43 CoreMark/MHz, $\sigma = 17.97$).
+2. **$4.03\times$ Jump at `-O1`:** SSA construction, dead-code elimination, common subexpression elimination, and graph-coloring register allocation keep matrix accumulators and list pointers in ARM64 general-purpose registers (`X0`–`X30`), eliminating most stack traffic.
+3. **`-O1` vs. `-O2` Plateau:** Because CoreMark's kernels are compact (and pointer chasing in linked lists cannot be vectorized), `-O2` (34,037.43 iter/s) performs comparably to `-O1` (34,183.66 iter/s). Default and explicit `-O2` compile to identical `-O2` flags; the gap in means (33,640.41 vs. 34,037.43) comes from one slower run (31,343.05 iter/s) due to OS/DVFS noise.
+4. **Peak Throughput at `-O3`:** Loop unrolling and software pipelining in `core_matrix.c` amortize branch overhead and feed the M2's 8-wide out-of-order backend, reaching **10.13 CoreMark/MHz**. Because CoreMark is integer-only, `-Ofast` (`-ffast-math`) provides no gain over `-O3`.
+5. **Host Tuning via `-march=native`:** Combined with base `-O2`, `-march=native` achieved 34,655.81 iter/s with the tightest standard deviation among optimized configurations ($\sigma = 157.83$).
 
 ---
 
 ## CoreMark Workload Algorithms
 
-The benchmark consists of four self-contained, realistic workloads:
+The benchmark consists of four self-contained integer workloads:
 
 ```
 CoreMark Execution Suite
@@ -126,14 +126,14 @@ CoreMark Execution Suite
 │   └── Stresses pointer-chasing, data cache latency, and non-contiguous memory access.
 ├── Matrix Arithmetic & Decomposition (core_matrix.c)
 │   └── Evaluates integer multiply-accumulate (MAC), loop overhead, and register reuse.
-├── Moore / Mealy Finite State Machine (core_state.c)
+├── Deterministic Moore Finite State Machine (core_state.c)
 │   └── Measures data-dependent branch prediction and state transition efficiency.
 └── 16-bit Cyclic Redundancy Check (core_util.c)
-    └── Validates run correctness (CRC verification) and evaluates bitwise shift/XOR operations.
+    └── Validates run correctness (CRC verification) and prevents dead-code elimination.
 ```
 
 <details>
-<summary><b>Click to expand KCachegrind Workload Profiling & Execution Balance Maps</b></summary>
+<summary><b>Click to expand Upstream EEMBC CoreMark KCachegrind Reference Maps</b></summary>
 <br>
 <p align="center">
   <img src="coremark/docs/coremark_profile_o0_joined.png" alt="KCachegrind Call Tree Map and Instruction Fetch Analysis" width="90%">
@@ -146,40 +146,43 @@ CoreMark Execution Suite
 
 ## Target RISC-V ISA Extensions Analysis
 
+*Architectural analysis and projections for CORE-V Wally (theoretical prelab comparison, not measured on hardware/simulator):*
+
 | Extension | Key Instructions | Hardware / Silicon Trade-Off | Primary Architectural Impact |
 | :--- | :--- | :--- | :--- |
-| **RV32I** | 47 Base Integer Instructions | Minimal silicon gate count (~15k gates); no hardware multiplier | Software-emulated multiplication/division via multi-cycle shifts/adds. |
-| **RV32IM** | `MUL`, `MULH`, `DIV`, `REM` | Adds dedicated hardware array multiplier and radix-2/4 divider | Dramatically reduces instruction count in matrix arithmetic (`core_matrix.c`). |
-| **RV32IMC** | 16-bit Compressed Instructions | +400 gates for 16-to-32-bit instruction expander in fetch stage | **25%–30% code size reduction**, drastically improving instruction cache hit rates. |
-| **RV32GC** | `IMAFD` + `Zicsr` + `Zifencei` | Substantial silicon area (~100k+ gates), FPU pipeline | Full POSIX / Linux capability; handles double-precision floating-point. |
-| **RV64I** | 64-bit XLEN, 64-bit registers | Double datapath width, increased dynamic switching power | Direct access to large physical address spaces (>4 GB) without banking. |
+| **RV32I** | 40 base integer instructions (47 with `Zicsr`/`Zifencei`) | Minimal gate count (~15k gates); no hardware multiplier | Software-emulated multiplication/division via multi-cycle shifts/adds (`__mulsi3`). |
+| **RV32IM** | `MUL`, `MULH`, `DIV`, `REM` | Adds dedicated hardware multiplier and divider | Substantially reduces instruction count in matrix arithmetic (`core_matrix.c`). |
+| **RV32IMC** | 16-bit Compressed Instructions | Adds 16-to-32-bit instruction expander in fetch stage | **25%–35% code size reduction**, improving instruction cache hit rates. |
+| **RV32GC** | `IMAFD` + `Zicsr` + `Zifencei` + `C` | Larger silicon area (~100k+ gates), FPU pipeline | Supports Linux and double-precision FP; `A` enables multi-threaded CoreMark. |
+| **RV64I** | 64-bit XLEN, 64-bit registers | Double datapath width, higher switching power | Direct access to >4 GB physical address spaces; 8-byte pointers increase L1D footprint in `core_list_join.c`. |
+
+---
+
+## Known Limitations
+
+- Empirical CoreMark measurements come from a single Apple M2 laptop running macOS with DVFS and background OS scheduling; 5 runs per configuration capture relative compiler-flag trends rather than controlled lab hardware telemetry.
+- The RISC-V ISA extension section is an analytical projection for CORE-V Wally rather than measured RISC-V runs.
+- `scripts/run_benchmarks.py` runs sequentially and overwrites `results/benchmark_results.json` in place as each configuration completes.
 
 ---
 
 ## Project Structure
 
 ```
-CoreMark-Workload-Profiling/
-├── Makefile                       # Top-level orchestration (benchmark, report, clean)
+04-coremark-performance-profiling/
+├── Makefile                       # Top-level orchestration (benchmark, build-report, clean)
 ├── LICENSE                        # MIT License
-├── README.md                      # Comprehensive documentation and results
+├── README.md                      # Documentation and benchmark summary
+├── assets/
+│   └── performance_scaling.png    # Throughput scaling chart
 ├── results/
-│   └── benchmark_results.json     # Complete empirical test data across 8 configurations
+│   └── benchmark_results.json     # Recorded empirical data across 8 configurations
 ├── scripts/
-│   └── run_benchmarks.py          # Portable, automated Python benchmark runner
+│   └── run_benchmarks.py          # Automated Python benchmark runner
 ├── report/
-│   ├── report.pdf                 # Publication-quality compiled technical report
-│   ├── report.tex                 # Full LaTeX source with TikZ/PGFPlots diagrams
-│   └── prelab2_FF78_G17.pdf       # Archived course submission artifact
-└── coremark/                      # EEMBC CoreMark v1.0 benchmark engine
-    ├── core_list_join.c           # Linked list manipulation workload
-    ├── core_main.c                # Harness initialization and timing calibration
-    ├── core_matrix.c              # Matrix multiplication workload
-    ├── core_state.c               # State machine validation workload
-    ├── core_util.c                # CRC verification and utility functions
-    ├── coremark.h                 # Algorithm definitions and configuration headers
-    ├── Makefile                   # CoreMark make engine
-    └── docs/                      # Profiling visualizations and documentation
+│   ├── report.pdf                 # Compiled 7-page technical report
+│   └── report.tex                 # Full LaTeX source with TikZ/PGFPlots diagrams
+└── coremark/                      # Vendored EEMBC CoreMark v1.0 benchmark suite
 ```
 
 ---
@@ -219,23 +222,24 @@ make build-report
 
 ## Full Technical Report
 
-The complete, publication-formatted 6-page technical report with comprehensive TikZ diagrams, memory access charts, and detailed mathematical models is available at [report/report.pdf](report/report.pdf).
+The 7-page technical report with TikZ/PGFPlots charts, workload breakdowns, and RISC-V ISA extension projections is available at [report/report.pdf](report/report.pdf).
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License**. CoreMark source code is subject to EEMBC licensing terms. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License**. CoreMark source code in `coremark/` is subject to EEMBC licensing terms. See the [LICENSE](LICENSE) file for details.
 
 ---
 
 ## Related Projects
 
-- **[SchedSim-CPU-Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator written in pure x86-64 GNU Assembly using direct Linux kernel syscalls.
-- **[Solar-Escape-RISCV-Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (RV32I) assembly simulation for fuel-constrained westward autonomous navigation on Spike.
-- **[Unix-Command-Interpreter](../03-unix-command-interpreter)**: Modular C11 Unix shell featuring a recursive descent parser and grammar backtracking.
-- **[RISC-V-Pipeline-Hazard-Analysis](../05-riscv-pipeline-hazard-analysis)**: Cycle-accurate CORE-V Wally (`rv32i`) 5-stage RTL pipeline and hazard verification using Verilator and GTKWave.
-- **[RISC-V-Cache-Hierarchy-Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 I\$/D\$ cache parameterization, write-back coherence, and unified L2 hierarchy design on CORE-V Wally.
+- **[01. Zero-Libc x86-64 CPU Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator in x86-64 GNU Assembly using direct Linux kernel syscalls.
+- **[02. Bare-Metal RISC-V Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V assembly simulation for fuel-constrained westward navigation on Spike.
+- **[03. Unix Command Interpreter](../03-unix-command-interpreter)**: Modular C11 command interpreter featuring a backtracking parser and state engine.
+- **[05. RISC-V Pipeline & Hazard Analysis](../05-riscv-pipeline-hazard-analysis)**: Cycle-by-cycle CORE-V Wally (`rv32i`) 5-stage pipeline and hazard analysis using Verilator and GTKWave.
+- **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
+- **[07. Linux IPC Game Subsystem](../07-linux-ipc-game-subsystem)**: POSIX IPC input subsystem using non-blocking FIFOs, signals, `dlopen`/`dlsym`, and `fork`/`exec` workers.
 
 ---
 
