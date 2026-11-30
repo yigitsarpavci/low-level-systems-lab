@@ -324,6 +324,11 @@ int input_poll(int timeout_ms, enum input_op *ops, int max_ops) {
     if (!started || ops == NULL || max_ops <= 0)
         return 0;
 
+    sigset_t mask, prev_mask;
+    sigemptyset(&mask);
+    sigaddset(&mask, SIG_PAUSE);
+    sigaddset(&mask, SIG_QUIT);
+
     struct timespec start;
     clock_gettime(CLOCK_MONOTONIC, &start);
     long long timeout_ns = (long long)timeout_ms * 1000000LL;
@@ -333,13 +338,16 @@ int input_poll(int timeout_ms, enum input_op *ops, int max_ops) {
     while (1) {
         dispatch();
 
+        sigprocmask(SIG_BLOCK, &mask, &prev_mask);
         if (ring_count > 0) {
             int count = 0;
             while (count < max_ops && ring_pop(&ops[count])) {
                 count++;
             }
+            sigprocmask(SIG_SETMASK, &prev_mask, NULL);
             return count;
         }
+        sigprocmask(SIG_SETMASK, &prev_mask, NULL);
 
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);

@@ -114,4 +114,4 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ---
 
-*Developed by Yiğit Sarp Avcı*
+*Developed by Yiğit Sarp Avcı and Doğukan Sungu*

@@ -7,7 +7,7 @@ AS        := $(TOOLCHAIN)as
 LD        := $(TOOLCHAIN)ld
 SPIKE     := spike
 
-ARCH_FLAGS := -march=rv32i -mabi=ilp32
+ARCH_FLAGS := -march=rv32im -mabi=ilp32
 LDFLAGS    := -m elf32lriscv -T linker.ld --no-relax
 
 SRC_DIR    := src

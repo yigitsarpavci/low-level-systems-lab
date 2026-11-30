@@ -48,7 +48,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 - **Memory Architecture:** Custom linker script (`linker.ld`) mapping:
   - `.text` / `.rodata` ROM at `0x80000000` (64 KB)
   - `.data` / `.bss` / `.stack` RAM at `0x80010000` (64 KB), including `tohost`/`fromhost` HTIF symbols for Spike
-- **Algorithm:** Greedy westward graph routing under fuel and airport-depot constraints, using RISC-V calling conventions and terminating via `ecall`. (Note: the assembly uses `mul` from the `M` extension; see the module README for the `Makefile` flag caveat.)
+- **Algorithm:** Greedy westward graph routing under fuel and airport-depot constraints, using RISC-V calling conventions and terminating via `ecall`. (Note: the assembly uses `mul` from the `M` extension, built with `-march=rv32im`.)
 
 ### 3. Unix Command Interpreter (`03-unix-command-interpreter`)
 - **Design:** A C11 command interpreter with modular separation between tokenizer, backtracking parser, state management, and REPL loop.

@@ -1,11 +1,11 @@
 # Solar Escape: RISC-V Westward Flight Navigator
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32I-orange.svg)](#system-architecture)
+[![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32IM-orange.svg)](#system-architecture)
 [![Simulator: Spike](https://img.shields.io/badge/Simulator-Spike%20ISA-green.svg)](#simulation-and-testing)
 [![Course: CMPE 344](https://img.shields.io/badge/Course-CMPE%20344%20Boğaziçi-purple.svg)](#overview)
 
-A bare-metal **RISC-V (RV32I)** assembly simulation modeling fuel-constrained flight pathfinding navigation under extreme planetary survival conditions. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
+A bare-metal **RISC-V (RV32IM)** assembly simulation modeling fuel-constrained flight pathfinding navigation under extreme planetary survival conditions. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
 
 ---
 
@@ -140,7 +140,7 @@ Solar-Escape-RISCV-Navigator/
 │       ├── 3.png                  # Procedure calling requirements & output targets
 │       └── 4.png                  # Reference C architecture & submission notes
 └── src/
-    ├── flight_navigator.s         # Clean, thoroughly annotated RV32I assembly source
+    ├── flight_navigator.s         # Clean, thoroughly annotated RV32IM assembly source
     └── prelab1_FF78_G17.s         # Original submission assembly artifact
 ```
 
@@ -171,7 +171,7 @@ docker pull ghcr.io/bouncmpe/labs344
 make
 ```
 
-This invokes `riscv64-unknown-elf-as` with `-march=rv32i -mabi=ilp32` and links using `linker.ld` to generate `build/flight_navigator.elf`.
+This invokes `riscv64-unknown-elf-as` with `-march=rv32im -mabi=ilp32` and links using `linker.ld` to generate `build/flight_navigator.elf`.
 
 ### 2. Run Simulation via Spike
 
