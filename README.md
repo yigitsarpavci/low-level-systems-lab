@@ -83,6 +83,14 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 
 ---
 
+## Scope & Limitations
+
+- The x86-64 scheduler targets Linux syscalls and does not run on macOS; the RISC-V modules need Spike, Verilator, or the CORE-V Wally toolchain.
+- CoreMark numbers come from one Apple M2 laptop; the RISC-V extension comparison is a theoretical projection rather than simulated runs.
+- The pipeline and cache studies analyze an existing open-source core (CORE-V Wally) rather than a processor designed here.
+
+---
+
 ## Build & Run
 
 ```bash

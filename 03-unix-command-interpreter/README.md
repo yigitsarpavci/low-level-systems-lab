@@ -34,6 +34,13 @@ A modular C11 command-line interpreter for a text-based *Slay the Spire*-inspire
 
 ---
 
+## Known Limitations
+
+- Input lines are bounded to `MAX_LINE_LENGTH` (1024 characters) and the potion belt is fixed at 3 slots (`POTION_BELT_SIZE = 3`) per the course specification.
+- State is kept in memory for a single interactive or piped session; there is no save/load persistence.
+
+---
+
 ## Project Structure
 
 ```text
