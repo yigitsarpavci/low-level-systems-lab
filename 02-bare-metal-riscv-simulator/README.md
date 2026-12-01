@@ -3,7 +3,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32IM-orange.svg)](#system-architecture)
 [![Simulator: Spike](https://img.shields.io/badge/Simulator-Spike%20ISA-green.svg)](#verification--test-results)
-[![Course: CMPE 344](https://img.shields.io/badge/Course-CMPE%20344%20Boğaziçi-purple.svg)](#overview)
 
 A bare-metal **RISC-V (RV32IM)** assembly simulation modeling fuel-constrained flight pathfinding navigation under extreme planetary survival conditions. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
 

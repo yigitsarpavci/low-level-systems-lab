@@ -3,8 +3,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
 [![Language: C11](https://img.shields.io/badge/Language-C11-orange.svg)](#system-architecture)
 [![Platform: Linux / POSIX](https://img.shields.io/badge/Platform-Linux%20%2F%20POSIX-green.svg)](#prerequisites--environment)
-[![Course: CMPE 322](https://img.shields.io/badge/Course-CMPE%20322%20Boğaziçi-purple.svg)](#overview)
-[![Standard: POSIX.1-2008](https://img.shields.io/badge/Standard-POSIX.1--2008-red.svg)](#system-architecture)
 
 A high-performance **Inter-Process Communication (IPC)** engine and autonomous gameplay controller engineered for a real-time 2D space shooter in **C11 / POSIX**. Developed as part of the **CMPE 322 (Operating Systems)** curriculum at **Boğaziçi University**.
 

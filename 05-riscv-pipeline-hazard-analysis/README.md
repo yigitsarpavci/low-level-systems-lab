@@ -3,7 +3,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32I-orange.svg)](#pipeline-architecture--memory-layout)
 [![Simulator: Verilator & GTKWave](https://img.shields.io/badge/Simulator-Verilator%20%7C%20GTKWave-green.svg)](#waveform-analysis)
-[![Course: CMPE 344](https://img.shields.io/badge/Course-CMPE%20344%20Boğaziçi-purple.svg)](#overview)
 
 Cycle-by-cycle waveform analysis of a 5-stage pipelined **RISC-V (`rv32i`)** processor (**CORE-V Wally**) using **Verilator** and **GTKWave**. Developed as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
 
