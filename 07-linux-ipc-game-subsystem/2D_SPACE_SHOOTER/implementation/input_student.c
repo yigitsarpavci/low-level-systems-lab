@@ -27,19 +27,23 @@ int ring_tail = 0;
 int ring_count = 0;
 
 /*
- * Empties the circular ring buffer by resetting pointers and counter.
+ * The signal handler also writes to the ring, so the main flow blocks both
+ * control signals while it touches the shared indexes.
  */
-void ring_init(void) {
-    ring_head = 0;
-    ring_tail = 0;
-    ring_count = 0;
+static void block_control_signals(sigset_t *previous) {
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIG_PAUSE);
+    sigaddset(&set, SIG_QUIT);
+    sigprocmask(SIG_BLOCK, &set, previous);
 }
 
-/*
- * Queues an operation into the circular buffer.
- * If the buffer is full, the incoming operation is dropped.
- */
-void ring_push(enum input_op op) {
+static void restore_signals(const sigset_t *previous) {
+    sigprocmask(SIG_SETMASK, previous, NULL);
+}
+
+/* Caller must already have the control signals blocked. */
+static void ring_push_blocked(enum input_op op) {
     if (ring_count >= RING_SIZE)
         return;
     ring[ring_tail] = op;
@@ -48,18 +52,46 @@ void ring_push(enum input_op op) {
 }
 
 /*
+ * Empties the circular ring buffer by resetting pointers and counter.
+ */
+void ring_init(void) {
+    sigset_t previous;
+    block_control_signals(&previous);
+    ring_head = 0;
+    ring_tail = 0;
+    ring_count = 0;
+    restore_signals(&previous);
+}
+
+/*
+ * Queues an operation into the circular buffer.
+ * If the buffer is full, the incoming operation is dropped.
+ */
+void ring_push(enum input_op op) {
+    sigset_t previous;
+    block_control_signals(&previous);
+    ring_push_blocked(op);
+    restore_signals(&previous);
+}
+
+/*
  * Extracts the oldest operation from the circular buffer.
  * Stores the operation into *op (if non-NULL) and returns 1.
  * If the buffer is empty, returns 0.
  */
 int ring_pop(enum input_op *op) {
-    if (ring_count <= 0)
-        return 0;
-    if (op != NULL)
-        *op = ring[ring_head];
-    ring_head = (ring_head + 1) % RING_SIZE;
-    ring_count--;
-    return 1;
+    sigset_t previous;
+    int popped = 0;
+    block_control_signals(&previous);
+    if (ring_count > 0) {
+        if (op != NULL)
+            *op = ring[ring_head];
+        ring_head = (ring_head + 1) % RING_SIZE;
+        ring_count--;
+        popped = 1;
+    }
+    restore_signals(&previous);
+    return popped;
 }
 
 /*
@@ -67,10 +99,11 @@ int ring_pop(enum input_op *op) {
  * Maps SIG_PAUSE (SIGUSR1) to OP_PAUSE and SIG_QUIT (SIGTERM) to OP_QUIT.
  */
 void signal_handler(int signum) {
+    /* sigaction blocks both signals while this runs */
     if (signum == SIG_PAUSE)
-        ring_push(OP_PAUSE);
+        ring_push_blocked(OP_PAUSE);
     else if (signum == SIG_QUIT)
-        ring_push(OP_QUIT);
+        ring_push_blocked(OP_QUIT);
 }
 
 /*

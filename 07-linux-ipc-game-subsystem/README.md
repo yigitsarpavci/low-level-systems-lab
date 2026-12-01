@@ -91,7 +91,7 @@ The simulation places the player's spacecraft in a hostile sector filled with ce
 |           |                 (u, d, l, r, f) /                      \ (s, g)       |
 |           v                                v                        v             |
 |   +-------------------+          +------------------+      +-------------------+  |
-|   | signal_handler()  | -------> | Lock-Free Ring   |      | child_create()    |  |
+|   | signal_handler()  | -------> | Signal-Safe Ring   |      | child_create()    |  |
 |   | (sigaction setup) | Push Op  | Buffer (ring[])  |      | (fork + exec)     |  |
 |   +-------------------+          +------------------+      +-------------------+  |
 |                                            ^                         |            |
