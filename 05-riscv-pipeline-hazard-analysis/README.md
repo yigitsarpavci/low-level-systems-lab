@@ -49,8 +49,8 @@ The bare-metal testbenches are linked via `linker.ld` against the processor's ph
 
 | Region | Base Address | Section Types | Purpose |
 | :--- | :--- | :--- | :--- |
-| **ROM / Text** | `0x80000000` | `.text.init`, `.text`, `.htif` | Reset entry (`_start`), instruction stream, Host-Target Interface (`tohost`/`fromhost`) |
-| **RAM / Data** | `0x80010000` | `.data`, `.sdata`, `.bss` | Word-aligned test array `arr: .word 1111, 2222, 3333, 4444, 5555, 6666` (`0x00000457`, `0x000008AE`, ...) |
+| **ROM / Text** | `0x80000000` | `.text`, `.rodata` | Reset entry (`_start`), instruction stream, read-only data |
+| **RAM / Data** | `0x80010000` | `.data`, `.bss`, `.stack` | Word-aligned test array `arr: .word 1111, 2222, 3333, 4444, 5555, 6666` (`0x00000457`, `0x000008AE`, ...), Host-Target Interface (`tohost`/`fromhost`), stack |
 
 ---
 
@@ -196,11 +196,12 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ## Related Projects
 
-- **[RISC-V-Cache-Hierarchy-Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 I\$/D\$ cache parameterization, write-back coherence, and unified L2 hierarchy design on CORE-V Wally.
-- **[Solar-Escape-RISCV-Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (RV32IM) assembly simulation for fuel-constrained westward autonomous navigation on Spike.
-- **[CoreMark-Performance-Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization and RISC-V ISA extension benchmarking suite.
-- **[SchedSim-CPU-Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator written in pure x86-64 GNU Assembly using direct Linux kernel syscalls.
-- **[Unix-Command-Interpreter](../03-unix-command-interpreter)**: Modular C11 Unix shell featuring a recursive descent parser and grammar backtracking.
+- **[01. Zero-Libc x86-64 CPU Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator in x86-64 GNU Assembly using direct Linux kernel syscalls.
+- **[02. Bare-Metal RISC-V Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V assembly simulation for fuel-constrained westward navigation on Spike.
+- **[03. Unix Command Interpreter](../03-unix-command-interpreter)**: Modular C11 command interpreter featuring a backtracking parser and state engine.
+- **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization profiling on Apple M2 with RISC-V ISA extension analysis.
+- **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
+- **[07. Linux IPC Game Subsystem](../07-linux-ipc-game-subsystem)**: POSIX IPC input subsystem using non-blocking FIFOs, signals, `dlopen`/`dlsym`, and `fork`/`exec` workers.
 
 ---
 

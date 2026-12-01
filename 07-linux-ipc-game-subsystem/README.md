@@ -237,11 +237,10 @@ The game scenario is won automatically by `implementation/ctl.sh`:
 
 ```
 .
-├── Makefile                                # Top-level orchestration (build, run, pack, clean)
+├── Makefile                                # Top-level orchestration (fifo, test, run, pack, clean)
 ├── tests/
 │   └── test_ipc.c                          # Dependency-free C IPC test suite (443 checks)
 ├── README.md                               # Architecture and usage documentation
-├── .gitignore                              # Build and runtime artifact ignore rules
 └── 2D_SPACE_SHOOTER/                       # Core simulation engine and implementation
     ├── Makefile                            # Low-level build engine (-Wall -Wextra -O2)
     ├── run.sh                              # Universal runner (builds, runs, handles modes)
@@ -370,26 +369,18 @@ The same target runs in GitHub Actions on every push.
 
 ## Related Projects
 
-- **[Low-Level Systems & Computer Architecture Lab](https://github.com/yigitsarpavci/low-level-systems-lab)**:
-  - **[01-x86-64-cpu-scheduler](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/01-x86-64-cpu-scheduler)**: Zero-libc x86-64 Assembly CPU process scheduler using direct Linux syscalls (`sys_read`, `sys_write`, `sys_exit`).
-  - **[02-bare-metal-riscv-simulator](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (`rv32im`) assembly flight pathfinding simulation on Spike with custom `.ld` linker script.
-  - **[03-unix-command-interpreter](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/03-unix-command-interpreter)**: Modular C11 command-line interpreter featuring a two-stage recursive-descent parser and backtracking grammar engine.
-  - **[04-coremark-performance-profiling](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/04-coremark-performance-profiling)**: Empirical EEMBC CoreMark profiling across Apple Clang/LLVM optimization flags (`-O0` to `-Ofast`) and modular RISC-V ISA extensions.
-  - **[05-riscv-pipeline-hazard-analysis](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/05-riscv-pipeline-hazard-analysis)**: Cycle-accurate RTL pipeline hazard analysis (`ForwardAE`/`ForwardBE`, `StallF`/`StallD`, `FlushD`/`FlushE`) on CORE-V Wally (`rv32i`).
+- **[01. Zero-Libc x86-64 CPU Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator in x86-64 GNU Assembly using direct Linux kernel syscalls.
+- **[02. Bare-Metal RISC-V Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V assembly simulation for fuel-constrained westward navigation on Spike.
+- **[03. Unix Command Interpreter](../03-unix-command-interpreter)**: Modular C11 command interpreter featuring a backtracking parser and state engine.
+- **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization profiling on Apple M2 with RISC-V ISA extension analysis.
+- **[05. RISC-V Pipeline & Hazard Analysis](../05-riscv-pipeline-hazard-analysis)**: Cycle-by-cycle CORE-V Wally (`rv32i`) 5-stage pipeline and hazard analysis using Verilator and GTKWave.
+- **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
 
 ---
 
 ## License
 
 This project is licensed under the [MIT License](../LICENSE).
-
----
-
-## Author
-
-**Yiğit Sarp Avcı**  
-Computer Engineering Student @ Boğaziçi University  
-[GitHub Profile](https://github.com/yigitsarpavci) · [LinkedIn](https://www.linkedin.com/in/yigitsarpavci)
 
 ---
 
