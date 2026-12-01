@@ -21,7 +21,7 @@ A high-performance **Inter-Process Communication (IPC)** engine and autonomous g
   - [2. Non-Blocking Named Pipe (FIFO) Engine](#2-non-blocking-named-pipe-fifo-engine)
   - [3. Concurrent Worker Lifecycle (`fork` / `exec`)](#3-concurrent-worker-lifecycle-fork--exec)
   - [4. Reentrancy-Safe Signal Handling](#4-reentrancy-safe-signal-handling)
-  - [5. Circular Ring Buffer](#5-lock-free-circular-ring-buffer)
+  - [5. Circular Ring Buffer](#5-circular-ring-buffer)
   - [6. Monotonic Frame Throttling & Polling](#6-monotonic-frame-throttling--polling)
   - [7. Deterministic Control Automation (`ctl.sh`)](#7-deterministic-control-automation-ctlsh)
 - [Project Structure](#project-structure)
@@ -220,7 +220,7 @@ A fixed-size circular ring buffer (`ring[RING_SIZE]`, where `RING_SIZE = 64`) bu
 The game engine queries the input subsystem every frame with `input_poll(int timeout_ms, enum input_op *ops, int max_ops)`.
 
 - **Monotonic Clock Accounting:** Uses `clock_gettime(CLOCK_MONOTONIC)` to compute true elapsed time immune to system clock adjustments.
-- **Micro-Step Sleeping:** Sleeps in short increments (`POLL_STEP_NS / 16`) using `nanosleep()`, returning immediately as soon as commands enter the queue or when `timeout_ms` expires. This guarantees 0ms input latency without stalling the frame budget.
+- **Micro-Step Sleeping:** Sleeps in short `nanosleep()` steps (`POLL_STEP_NS / 16`, about 1 ms) and returns as soon as a command is queued or `timeout_ms` expires.
 
 ### 7. Deterministic Control Automation (`ctl.sh`)
 
@@ -242,7 +242,7 @@ The game scenario is won automatically by `implementation/ctl.sh`:
 ├── Makefile                                # Top-level orchestration (build, run, pack, clean)
 ├── tests/
 │   └── test_ipc.c                          # Dependency-free C IPC test suite (443 checks)
-├── README.md                               # Publication-grade technical documentation
+├── README.md                               # Architecture and usage documentation
 ├── .gitignore                              # Build and runtime artifact ignore rules
 └── 2D_SPACE_SHOOTER/                       # Core simulation engine and implementation
     ├── Makefile                            # Low-level build engine (-Wall -Wextra -O2)
@@ -299,7 +299,7 @@ sudo apt install build-essential libncurses-dev
 Compile and launch the automated winning controller on Level 1:
 
 ```bash
-# From repository root
+# From 07-linux-ipc-game-subsystem/
 make run
 
 # Or directly within 2D_SPACE_SHOOTER
@@ -314,7 +314,7 @@ The script will launch in the background, synchronize with the game's FIFO initi
 To manually pilot the spacecraft using keyboard controls:
 
 ```bash
-# From repository root
+# From 07-linux-ipc-game-subsystem/
 make run-keyboard
 
 # Or directly within 2D_SPACE_SHOOTER
@@ -377,7 +377,7 @@ The same target runs in GitHub Actions on every push.
   - **[02-bare-metal-riscv-simulator](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (`rv32im`) assembly flight pathfinding simulation on Spike with custom `.ld` linker script.
   - **[03-unix-command-interpreter](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/03-unix-command-interpreter)**: Modular C11 command-line interpreter featuring a two-stage recursive-descent parser and backtracking grammar engine.
   - **[04-coremark-performance-profiling](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/04-coremark-performance-profiling)**: Empirical EEMBC CoreMark profiling across Apple Clang/LLVM optimization flags (`-O0` to `-Ofast`) and modular RISC-V ISA extensions.
-  - **[05-riscv-pipeline-hazard-analysis](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/05-riscv-pipeline-hazard-analysis)**: Cycle-accurate RTL pipeline hazard analysis (`ForwardAE`/`ForwardBE`, `StallF`/`StallD`, `FlushD`/`FlushE`) on CORE-V Wally (`rv32im`).
+  - **[05-riscv-pipeline-hazard-analysis](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/05-riscv-pipeline-hazard-analysis)**: Cycle-accurate RTL pipeline hazard analysis (`ForwardAE`/`ForwardBE`, `StallF`/`StallD`, `FlushD`/`FlushE`) on CORE-V Wally (`rv32i`).
 
 ---
 

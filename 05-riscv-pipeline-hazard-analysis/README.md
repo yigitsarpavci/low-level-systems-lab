@@ -1,4 +1,4 @@
-# RISC-V 5-Stage Pipeline & Hazard Analysis (RV32IM)
+# RISC-V 5-Stage Pipeline & Hazard Analysis (RV32I)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32I-orange.svg)](#pipeline-architecture--memory-layout)
