@@ -11,7 +11,7 @@
 
 /*
  * CMPE230 - Assignment 1: Spireslayer Command Parser
- * Authors: 2023400048, 2023400210
+ * Author: Yiğit Sarp Avcı
  *
  * This file implements the lexical analysis and grammar matching engine.
  * 

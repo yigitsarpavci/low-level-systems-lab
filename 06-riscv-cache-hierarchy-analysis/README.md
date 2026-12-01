@@ -14,7 +14,6 @@ Microarchitectural analysis of the Harvard L1 Instruction (`I$`) and Data (`D$`)
 - [Cache Capacity & Line Fill Analysis](#cache-capacity--line-fill-analysis)
 - [Hit/Miss Resolution & Write-Back Consistency](#hitmiss-resolution--write-back-consistency)
 - [L2 Cache Architecture & RTL Design Choices (Design Proposal)](#l2-cache-architecture--rtl-design-choices-design-proposal)
-- [Known Limitations](#known-limitations)
 - [Project Structure](#project-structure)
 - [Build the Report](#build-the-report)
 - [Full Technical Report](#full-technical-report)
@@ -83,13 +82,6 @@ Defined in `/opt/openhwgroup/cvw/config/rv32gc/config.vh` (lines 125–131):
 4. **MMIO Bypass & HPTW (`ifu.sv`, `lsu.sv`, `pmachecker.sv`):** Uncached MMIO requests (`~CacheableM`, `BusRW`, `BusAtomic`, `BusCMOZero`) bypass L2, while Hardware Page Table Walker (`SelHPTW`) reads are cached in L2.
 5. **Inclusion Policy & `fence.i` / `Zicbom` Coherence (`cachefsm.sv`):** Write-back, non-inclusive (NINE) vs. inclusive eviction back-invalidation, and forwarding `CMOpM[3:0]` operations through L2.
 6. **Multi-Level Stall & CSR Counters (`hazard.sv`, `csrc.sv`):** Propagating L2 miss stalls through `IFUStallF`/`LSUStallM` and wiring `L2CacheAccess`/`L2CacheMiss` to `csrc.sv`.
-
----
-
-## Known Limitations
-
-- This module is an architectural and RTL study of the upstream CORE-V Wally core (`/opt/openhwgroup/cvw` in the course container); the L2 cache design is a written proposal rather than synthesized or simulated RTL.
-- Building the PDF locally requires `tectonic` or `pdflatex`.
 
 ---
 

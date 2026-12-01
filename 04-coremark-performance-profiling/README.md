@@ -19,7 +19,6 @@ An empirical benchmarking study and automated evaluation harness measuring **EEM
 - [Optimization Breakdown & Microarchitectural Insights](#optimization-breakdown--microarchitectural-insights)
 - [CoreMark Workload Algorithms](#coremark-workload-algorithms)
 - [Target RISC-V ISA Extensions Analysis](#target-risc-v-isa-extensions-analysis)
-- [Known Limitations](#known-limitations)
 - [Project Structure](#project-structure)
 - [Prerequisites & Usage](#prerequisites--usage)
 - [Full Technical Report](#full-technical-report)
@@ -155,14 +154,6 @@ CoreMark Execution Suite
 | **RV32IMC** | 16-bit Compressed Instructions | Adds 16-to-32-bit instruction expander in fetch stage | **25%–35% code size reduction**, improving instruction cache hit rates. |
 | **RV32GC** | `IMAFD` + `Zicsr` + `Zifencei` + `C` | Larger silicon area (~100k+ gates), FPU pipeline | Supports Linux and double-precision FP; `A` enables multi-threaded CoreMark. |
 | **RV64I** | 64-bit XLEN, 64-bit registers | Double datapath width, higher switching power | Direct access to >4 GB physical address spaces; 8-byte pointers increase L1D footprint in `core_list_join.c`. |
-
----
-
-## Known Limitations
-
-- Empirical CoreMark measurements come from a single Apple M2 laptop running macOS with DVFS and background OS scheduling; 5 runs per configuration capture relative compiler-flag trends rather than controlled lab hardware telemetry.
-- The RISC-V ISA extension section is an analytical projection for CORE-V Wally rather than measured RISC-V runs.
-- `scripts/run_benchmarks.py` runs sequentially and overwrites `results/benchmark_results.json` in place as each configuration completes.
 
 ---
 

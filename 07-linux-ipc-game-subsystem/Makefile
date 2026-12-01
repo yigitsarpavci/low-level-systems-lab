@@ -3,7 +3,7 @@
 # ==============================================================================
 
 PROJECT_DIR := 2D_SPACE_SHOOTER
-STUDENT_ID  ?= 2023400048
+STUDENT_ID  ?= 1000000000
 
 .PHONY: all fifo keyboard clean run run-keyboard pack help test
 

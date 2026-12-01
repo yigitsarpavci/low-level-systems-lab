@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32IM-orange.svg)](#system-architecture)
-[![Simulator: Spike](https://img.shields.io/badge/Simulator-Spike%20ISA-green.svg)](#simulation-and-testing)
+[![Simulator: Spike](https://img.shields.io/badge/Simulator-Spike%20ISA-green.svg)](#verification--test-results)
 [![Course: CMPE 344](https://img.shields.io/badge/Course-CMPE%20344%20Boğaziçi-purple.svg)](#overview)
 
 A bare-metal **RISC-V (RV32IM)** assembly simulation modeling fuel-constrained flight pathfinding navigation under extreme planetary survival conditions. Built as part of the **CMPE 344 (Computer Organization)** curriculum at **Boğaziçi University**.
@@ -128,7 +128,7 @@ All subroutines strictly adhere to the standard RISC-V Application Binary Interf
 ## Project Structure
 
 ```
-Solar-Escape-RISCV-Navigator/
+02-bare-metal-riscv-simulator/
 ├── Makefile                       # Build, clean, and simulation orchestration
 ├── linker.ld                      # Custom RISC-V ROM/RAM memory map linker script
 ├── LICENSE                        # MIT License
@@ -140,8 +140,7 @@ Solar-Escape-RISCV-Navigator/
 │       ├── 3.png                  # Procedure calling requirements & output targets
 │       └── 4.png                  # Reference C architecture & submission notes
 └── src/
-    ├── flight_navigator.s         # Clean, thoroughly annotated RV32IM assembly source
-    └── prelab1_FF78_G17.s         # Original submission assembly artifact
+    └── flight_navigator.s         # Clean, thoroughly annotated RV32IM assembly source
 ```
 
 ---
@@ -214,23 +213,18 @@ Inspect memory contents at the recorded symbols:
 0x03020100
 ```
 
-### Route Sequence Breakdown
+### Route Sequence Summary (26 Legs, 2.6 Circumnavigations)
 
-| Leg | Departure | Destination | Direction | Distance | Aircraft Fuel After Leg | Airport Remaining Fuel |
-| :-: | :--- | :--- | :-: | :-: | :-: | :-: |
-| **0** | *Initial* | Brussels (5) | — | — | 20,000 | 21,500 |
-| **1** | Brussels (5) | Reykjavik (6) | NW (3) | 1,895 km | 16,210 | 15,500 |
-| **2** | Reykjavik (6) | New York (7) | SW (2) | 4,163 km | 11,674 | 26,000 |
-| **3** | New York (7) | Los Angeles (8) | SW (2) | 3,974 km | 12,052 | 27,000 |
-| **4** | Los Angeles (8)| Honolulu (9) | SW (2) | 4,108 km | 11,784 | 40,000 |
-| **5** | Honolulu (9) | Tokyo (0) | SW (2) | 6,136 km | 7,728 | 17,000 |
-| **6** | Tokyo (0) | Hong Kong (1) | SW (2) | 2,962 km | 14,076 | 18,000 |
-| **7** | Hong Kong (1) | Singapore (2) | SW (2) | 2,564 km | 14,872 | 16,000 |
-| **8** | Singapore (2) | Dubai (3) | NW (3) | 5,845 km | 8,310 | 17,000 |
-| **9** | Dubai (3) | *No Reachable West Route* | — | — | **Halt** | — |
+The aircraft starts full at **Brussels (5)** (`fuel = 20,000`, `supply[5] = 36,500`) and follows the greedy westward loop `5 → 6 → 7 → 8 → 9 → 0 → 1 → 2 → 3 → 4 → 5` (37,163 km per full lap) until local airport reserves run out:
 
-- **Total Distance Traveled**: `97,564 km` (`0x17D1C`)
-- **Recorded Path Array**: `[0x06, 0x07, 0x08, 0x09, 0x00, 0x01, 0x02, 0x03]`
+| Lap | Route | Legs | Lap Distance | Cumulative Distance | Notable Fuel Events |
+| :-: | :--- | :-: | :-: | :-: | :--- |
+| **1** | `5 → 6 → 7 → 8 → 9 → 0 → 1 → 2 → 3 → 4 → 5` | 1–10 | 37,163 km | 37,163 km | Full refuels at every stop (`supply[0]` drops to 4,728) |
+| **2** | `5 → 6 → 7 → 8 → 9 → 0 → 1 → 2 → 3 → 4 → 5` | 11–20 | 37,163 km | 74,326 km | Tokyo (`0`), Hong Kong (`1`), and Dubai (`3`) deplete to `0` |
+| **3** | `5 → 6 → 7 → 8 → 9 → 0 → 1` | 21–26 | 23,238 km | **97,564 km** | Tokyo (`0`) & Hong Kong (`1`) empty; arrives at **Hong Kong (1)** with `1,804` fuel (Singapore needs `5,128`) → **Halt** |
+
+- **Total Distance Traveled**: `97,564 km` (`0x00017D1C`)
+- **Recorded Path Array (26 bytes)**: `[6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]`
 
 ---
 

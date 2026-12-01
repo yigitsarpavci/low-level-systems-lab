@@ -1,6 +1,6 @@
 #!/bin/bash
 # CMPE322 Operating Systems Project: Shooter
-# Control script for Student ID: 2023400048
+# Control script for Seed ID: 1000000000
 
 # Ignore SIGPIPE in case the reader process closes early
 trap '' PIPE

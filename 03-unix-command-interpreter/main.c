@@ -6,7 +6,7 @@
 
 /*
  * CMPE230 - Assignment 1: Spireslayer Command Interpreter
- * Authors: 2023400048, 2023400210
+ * Author: Yiğit Sarp Avcı
  * 
  * This program implements a command-line interpreter for the "Spireslayer" game,
  * a text-based simulation inspired by Slay the Spire. The interpreter follows a

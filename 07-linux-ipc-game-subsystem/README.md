@@ -21,7 +21,7 @@ A high-performance **Inter-Process Communication (IPC)** engine and autonomous g
   - [2. Non-Blocking Named Pipe (FIFO) Engine](#2-non-blocking-named-pipe-fifo-engine)
   - [3. Concurrent Worker Lifecycle (`fork` / `exec`)](#3-concurrent-worker-lifecycle-fork--exec)
   - [4. Reentrancy-Safe Signal Handling](#4-reentrancy-safe-signal-handling)
-  - [5. Lock-Free Circular Ring Buffer](#5-lock-free-circular-ring-buffer)
+  - [5. Circular Ring Buffer](#5-lock-free-circular-ring-buffer)
   - [6. Monotonic Frame Throttling & Polling](#6-monotonic-frame-throttling--polling)
   - [7. Deterministic Control Automation (`ctl.sh`)](#7-deterministic-control-automation-ctlsh)
 - [Project Structure](#project-structure)
@@ -207,9 +207,9 @@ Signal handlers must strictly adhere to async-signal safety:
 - Configured using `sigaction()` with `SA_RESTART` and signal masking to prevent recursive interruptions.
 - The handler directly enqueues the translated op into the memory ring buffer without calling non-reentrant libc functions (`malloc`, `printf`).
 
-### 5. Lock-Free Circular Ring Buffer
+### 5. Circular Ring Buffer
 
-A fixed-size circular ring buffer (`ring[RING_SIZE]`, where `RING_SIZE = 128`) buffers commands between the asynchronous FIFO ingestion layer and the 60 Hz game polling engine.
+A fixed-size circular ring buffer (`ring[RING_SIZE]`, where `RING_SIZE = 64`) buffers commands between the asynchronous FIFO ingestion layer and the 60 Hz game polling engine.
 
 - **Head/Tail Modulo Arithmetic:** Ops are queued at `ring_tail` and popped at `ring_head`.
 - **Overflow Resilience:** If the buffer fills, excess commands are discarded to maintain real-time responsiveness.
@@ -227,7 +227,7 @@ The game engine queries the input subsystem every frame with `input_poll(int tim
 The game scenario is won automatically by `implementation/ctl.sh`:
 
 - **Handshake Synchronization:** The script waits for `game.fifo` to be initialized by the engine before transmitting bytes.
-- **Deterministic Action Sequence:** Emits a calibrated movement path designed for Student ID `2023400048`:
+- **Deterministic Action Sequence:** Emits a calibrated movement path designed for Seed ID `1000000000`:
   ```bash
   MOVES="uuuuuuuuuuulluuuuuuuuuuuuuuluuuuruuuuuuuuuuuuuuuuurruuuuuuuurruuuuuuuul"
   ```
@@ -240,7 +240,8 @@ The game scenario is won automatically by `implementation/ctl.sh`:
 ```
 .
 ├── Makefile                                # Top-level orchestration (build, run, pack, clean)
-├── LICENSE                                 # MIT License
+├── tests/
+│   └── test_ipc.c                          # Dependency-free C IPC test suite (443 checks)
 ├── README.md                               # Publication-grade technical documentation
 ├── .gitignore                              # Build and runtime artifact ignore rules
 └── 2D_SPACE_SHOOTER/                       # Core simulation engine and implementation
@@ -303,7 +304,7 @@ make run
 
 # Or directly within 2D_SPACE_SHOOTER
 cd 2D_SPACE_SHOOTER
-./run.sh 2023400048
+./run.sh 1000000000
 ```
 
 The script will launch in the background, synchronize with the game's FIFO initialization, steer the spacecraft across the sector, and reach the extraction point to display the **`YOU WIN`** banner.
@@ -318,7 +319,7 @@ make run-keyboard
 
 # Or directly within 2D_SPACE_SHOOTER
 cd 2D_SPACE_SHOOTER
-./run.sh 2023400048 keyboard
+./run.sh 1000000000 keyboard
 ```
 
 **Controls:**
@@ -373,10 +374,10 @@ The same target runs in GitHub Actions on every push.
 
 - **[Low-Level Systems & Computer Architecture Lab](https://github.com/yigitsarpavci/low-level-systems-lab)**:
   - **[01-x86-64-cpu-scheduler](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/01-x86-64-cpu-scheduler)**: Zero-libc x86-64 Assembly CPU process scheduler using direct Linux syscalls (`sys_read`, `sys_write`, `sys_exit`).
-  - **[02-bare-metal-riscv-simulator](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (`rv32i`) assembly flight pathfinding simulation on Spike with custom `.ld` linker script.
+  - **[02-bare-metal-riscv-simulator](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (`rv32im`) assembly flight pathfinding simulation on Spike with custom `.ld` linker script.
   - **[03-unix-command-interpreter](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/03-unix-command-interpreter)**: Modular C11 command-line interpreter featuring a two-stage recursive-descent parser and backtracking grammar engine.
-  - **[04-coremark-performance-profiling](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/04-coremark-performance-profiling)**: Empirical EEMBC CoreMark profiling across GCC optimization flags (`-O0` to `-Ofast`) and modular RISC-V ISA extensions.
-  - **[05-riscv-pipeline-hazard-analysis](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/05-riscv-pipeline-hazard-analysis)**: Cycle-accurate RTL pipeline hazard analysis (`ForwardAE`/`ForwardBE`, `StallF`/`StallD`, `FlushD`/`FlushE`) on CORE-V Wally (`rv32i`).
+  - **[04-coremark-performance-profiling](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/04-coremark-performance-profiling)**: Empirical EEMBC CoreMark profiling across Apple Clang/LLVM optimization flags (`-O0` to `-Ofast`) and modular RISC-V ISA extensions.
+  - **[05-riscv-pipeline-hazard-analysis](https://github.com/yigitsarpavci/low-level-systems-lab/tree/main/05-riscv-pipeline-hazard-analysis)**: Cycle-accurate RTL pipeline hazard analysis (`ForwardAE`/`ForwardBE`, `StallF`/`StallD`, `FlushD`/`FlushE`) on CORE-V Wally (`rv32im`).
 
 ---
 

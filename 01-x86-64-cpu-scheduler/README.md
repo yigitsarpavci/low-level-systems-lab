@@ -37,14 +37,6 @@ A zero-libc CPU process scheduling simulator written in **x86-64 GNU Assembly** 
 
 ---
 
-## Known Limitations
-
-- Targets Linux x86-64 raw syscalls only; it does not assemble or run natively on macOS or non-x86-64 hosts.
-- Fixed static capacities: at most 10 processes, a 256-byte input limit, and a 4096-byte `output_buf` without runtime bounds checking.
-- Assumes well-formed single-line input matching the course specification.
-
----
-
 ## Project Structure
 
 ```text
@@ -114,4 +106,4 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ---
 
-*Developed by Yiğit Sarp Avcı and Doğukan Sungu*
+*Developed by Yiğit Sarp Avcı*

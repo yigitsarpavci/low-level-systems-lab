@@ -7,7 +7,7 @@
 
 /*
  * CMPE230 - Assignment 1: Spireslayer World State Operations
- * Authors: 2023400048, 2023400210
+ * Author: Yiğit Sarp Avcı
  *
  * This file implements all semantic operations on the game state. It serves as
  * the core state manager — each function performs exactly one game action

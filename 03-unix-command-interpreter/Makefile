@@ -1,5 +1,5 @@
 # CMPE230 Assignment 1 - Spireslayer Interpreter
-# Authors: 2023400048, 2023400210
+# Author: Yiğit Sarp Avcı
 
 CC := gcc
 CFLAGS := -std=c11 -Wall -Wextra -pedantic

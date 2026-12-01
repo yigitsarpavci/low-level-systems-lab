@@ -1,4 +1,4 @@
-# RISC-V 5-Stage Pipeline & Hazard Analysis (RV32I)
+# RISC-V 5-Stage Pipeline & Hazard Analysis (RV32IM)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Architecture: RISC-V](https://img.shields.io/badge/Architecture-RISC--V%20RV32I-orange.svg)](#pipeline-architecture--memory-layout)
@@ -14,8 +14,8 @@ Cycle-by-cycle waveform analysis of a 5-stage pipelined **RISC-V (`rv32i`)** pro
 - [Key Objectives](#key-objectives)
 - [Pipeline Architecture & Memory Layout](#pipeline-architecture--memory-layout)
 - [Waveform Analysis](#waveform-analysis)
-  - [Part I: 5-Stage Pipeline Progression (`add t2, t0, t1`)](#part-i-5-stage-pipeline-progression-add-t2-t0-t1)
-  - [Part II: Control Hazard & Branch Flush (`blt t3, t4, L1`)](#part-ii-control-hazard--branch-flush-blt-t3-t4-l1)
+  - [Part I: Pipeline Stage Offset (`PCF` vs. `PCD`/`InstrD`)](#part-i-pipeline-stage-offset-pcf-vs-pcdinstrd)
+  - [Part II: Control Hazard & Jump Flush (`j 80000020 <LOOP>`)](#part-ii-control-hazard--jump-flush-j-80000020-loop)
   - [Part III: Data Hazard & Forwarding (`W -> E` Bypass)](#part-iii-data-hazard--forwarding-w---e-bypass)
   - [Part IV: Load-Use Hazard & Pipeline Stall](#part-iv-load-use-hazard--pipeline-stall)
 - [Forwarding & Hazard Logic Summary](#forwarding--hazard-logic-summary)
@@ -37,8 +37,8 @@ This module inspects the cycle-by-cycle behavior of the **CORE-V Wally** (`rv32i
 
 ## Key Objectives
 
-1. **5-Stage Pipeline Tracking**: Trace instruction progression across `PCF`, `PCD`, `PCE`, `PCM`, and `PCW` along with stage-pipelined control signals (`RegWrite`, `ResultSrc`, `MemWrite`, `ALUControlE`, `ALUSrcAE/BE`).
-2. **Control Hazard Resolution**: Analyze static predict-not-taken branch handling in Execute (`PCSrcE = 1`) and the two-cycle flush of wrong-path instructions (`FlushD = 1`, `FlushE = 1`).
+1. **Pipeline Stage Tracking**: Trace instruction progression across `PCF`, `PCD`, `InstrD`, and `PCE` across consecutive clock cycles to observe inter-stage register latency.
+2. **Control Hazard Resolution**: Analyze static predict-not-taken speculative fetching when an unconditional jump (`j 80000020 <LOOP>`) resolves in Execute and triggers a two-stage flush (`FlushD = 1`, `FlushE = 1`).
 3. **Data Forwarding (`W -> E`)**: Verify zero-stall RAW hazard resolution (`ForwardAE = 2'b01`, `ForwardBE = 2'b01`) when a load and a dependent ALU instruction are separated by one instruction (`nop`).
 4. **Load-Use Hazard & Pipeline Stall**: Write a bare-metal RV32I assembly testbench triggering a load-use hazard (`lw x7, 4(x5)` immediately followed by `add x9, x7, x7`), demonstrating front-end stalling (`StallF = 1`, `StallD = 1`) and `E`-stage bubble insertion (`FlushE = 1`).
 
@@ -46,7 +46,7 @@ This module inspects the cycle-by-cycle behavior of the **CORE-V Wally** (`rv32i
 
 ## Pipeline Architecture & Memory Layout
 
-The bare-metal testbenches are linked via `linker.ld` against the processor's physical memory map (`10 ps` clock period: rising edge at `4 ps`, falling edge at `9 ps` of each cycle):
+The bare-metal testbenches are linked via `linker.ld` against the processor's physical memory map (`10 ps` clock period: rising edge at multiples of `10 ps`, falling edge `+5 ps` later):
 
 | Region | Base Address | Section Types | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -57,33 +57,31 @@ The bare-metal testbenches are linked via `linker.ld` against the processor's ph
 
 ## Waveform Analysis
 
-### Part I: 5-Stage Pipeline Progression (`add t2, t0, t1`)
+### Part I: Pipeline Stage Offset (`PCF` vs. `PCD`/`InstrD`)
 
-In `fibonacci.s`, the R-type instruction `add t2, t0, t1` (`0x006283B3` at `PC = 0x80000018`) computes `t2 = t0 + t1 = 0 + 1 = 1` across five consecutive clock cycles (`270 ps`–`320 ps`) without any hazards:
+In `fibonacci.objdump`, comparing Fetch (`PCF`) and Decode (`PCD`/`InstrD`) at `310–320 ps` (marker `314 ps`) shows instructions staggered by one cycle across inter-stage registers:
 
-| Stage | Time Window | `PC` Signal (`0x80000018`) | Key Control & Datapath Signals |
+| Cycle Window | Fetch (`PCF`) | Decode (`PCD` / `InstrD`) | Execute (`PCE`) |
 | :--- | :--- | :--- | :--- |
-| **Fetch (`F`)** | `270–280 ps` | `PCF = 0x80000018` | `InstrF = 0x006283B3` (`add t2, t0, t1`) |
-| **Decode (`D`)** | `280–290 ps` | `PCD = 0x80000018` | `RegWriteD = 1`, `ResultSrcD = 0`, `MemWriteD = 0`, `RdD = 0x07` (`t2`) |
-| **Execute (`E`)** | `290–300 ps` | `PCE = 0x80000018` | `ALUControlE = 0x0` (ADD), `ALUSrcAE = 0`, `ALUSrcBE = 0`, `IEUResultE = 0x1` |
-| **Memory (`M`)** | `300–310 ps` | `PCM = 0x80000018` | `RegWriteM = 1`, `ResultSrcM = 0`, `IEUResultM = 0x00000001`, `RdM = 0x07` |
-| **Writeback (`W`)** | `310–320 ps` | `PCW = 0x80000018` | `RegWriteW = 1`, `ResultSrcW = 0`, `ResultW = 0x00000001` written to `x7` (`t2`) |
+| **`300–310 ps`** | `0x80000020` (`beqz t1, DONE`, `0x02030063`) | `0x8000001c` / `0x01c2a023` (store) | `0x80000018` |
+| **`310–320 ps` (`314 ps`)** | `0x80000024` (`add t4, t3, t2`, `0x007e0eb3`) | `0x80000020` / `0x02030063` (`beqz t1, DONE`) | `0x8000001c` |
+| **`320–330 ps`** | `0x80000028` | `0x80000024` / `0x007e0eb3` (`add t4, t3, t2`) | `0x80000020` |
 
 <p align="center">
-  <img src="assets/part1_wave.png" alt="Part I: 5-stage pipeline progression of add t2, t0, t1 at 314 ps" width="100%">
+  <img src="assets/part1_wave.png" alt="Part I: Pipeline stage offset (PCF vs. PCD/InstrD) at 314 ps" width="100%">
 </p>
 
 ---
 
-### Part II: Control Hazard & Branch Flush (`blt t3, t4, L1`)
+### Part II: Control Hazard & Jump Flush (`j 80000020 <LOOP>`)
 
-CORE-V Wally employs a static **predict-not-taken** policy in `rv32i`. When `blt t3, t4, L1` (`0xFE6E4AE3` at `PC = 0x80000030`) evaluates as taken in Execute (`t3 < t4`), two sequential instructions (`0x80000034` and `0x80000038`) have already entered `D` and `F`:
+CORE-V Wally fetches sequentially (`PCNextF = PCF + 4`) until a jump or branch resolves in Execute. When the unconditional jump `j 80000020 <LOOP>` (`0xfe5ff06f` at `PC = 0x8000003c`) reaches Execute, two wrong-path sequential instructions (`0x80000040` and `0x80000044`) have already entered `D` and `F`:
 
-- **Execute (`390–400 ps`, marker at `394 ps`):** The branch comparison asserts `JumpD = 0`, `BranchD = 1` (in Decode at `380–390 ps`) and `BranchE = 1`, `PCSrcE = 1` in Execute (`PCE = 0x80000030`).
-- **Two-Stage Flush:** Asserting `PCSrcE = 1` drives `FlushD = 1` and `FlushE = 1` at `390–400 ps`. At the `400 ps` clock edge, both wrong-path instructions (`PCD = 0x80000034` and `PCF = 0x80000038`) are converted into `nop` bubbles (`0x00000013`, `PCW = 0x00000000`, `RegWrite = 0`, `MemWrite = 0`) while `PCF` redirects to the branch target `L1` (`0x80000014`).
+- **Execute (`390–400 ps`, marker at `394 ps`):** `PCE = 0x8000003c` resolves the jump target `0x80000020` while `PCD = 0x80000040` holds `InstrD = 0x0000006f` (`DONE`) and `PCF = 0x80000044`. The Hazard Unit asserts `FlushD = 1` and `FlushE = 1`.
+- **Two-Stage Flush (`400–410 ps`):** On the `400 ps` rising edge, IF/ID is cleared (`PCD = 0x00000000`, `InstrD = 0x00000013` `nop`), the wrong-path `0x0000006f` advancing into Execute (`PCE = 0x80000040`) is simultaneously flushed into a `nop`, and `PCF` redirects to `0x80000020` (`LOOP`, `beqz t1, DONE`, `0x02030063`).
 
 <p align="center">
-  <img src="assets/part2_wave.png" alt="Part II: Control hazard resolution and pipeline flush for blt t3, t4, L1 at 394 ps" width="100%">
+  <img src="assets/part2_wave.png" alt="Part II: Control hazard resolution and pipeline flush for j LOOP at 394 ps" width="100%">
 </p>
 
 ---
@@ -141,8 +139,8 @@ In `src/hazard_analysis.s`, placing `lw x7, 4(x5)` (`0x0042A383` at `0x80000020`
 ├── src/
 │   └── hazard_analysis.s          # Bare-metal RV32I RAW & load-use hazard verification testbench
 ├── assets/
-│   ├── part1_wave.png             # Part I: 5-stage pipeline progression (314 ps)
-│   ├── part2_wave.png             # Part II: Taken branch recovery & FlushD/FlushE (394 ps)
+│   ├── part1_wave.png             # Part I: Pipeline stage offset (PCF vs. PCD/InstrD at 314 ps)
+│   ├── part2_wave.png             # Part II: Jump flush (j LOOP) & FlushD/FlushE (394 ps)
 │   ├── part3_wave.png             # Part III: W-to-E RAW data forwarding (314 ps)
 │   └── part4_wave.png             # Part IV: Load-use StallF/StallD & FlushE interlock (324 ps)
 └── report/
@@ -200,7 +198,7 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 ## Related Projects
 
 - **[RISC-V-Cache-Hierarchy-Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 I\$/D\$ cache parameterization, write-back coherence, and unified L2 hierarchy design on CORE-V Wally.
-- **[Solar-Escape-RISCV-Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (RV32I) assembly simulation for fuel-constrained westward autonomous navigation on Spike.
+- **[Solar-Escape-RISCV-Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V (RV32IM) assembly simulation for fuel-constrained westward autonomous navigation on Spike.
 - **[CoreMark-Performance-Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization and RISC-V ISA extension benchmarking suite.
 - **[SchedSim-CPU-Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator written in pure x86-64 GNU Assembly using direct Linux kernel syscalls.
 - **[Unix-Command-Interpreter](../03-unix-command-interpreter)**: Modular C11 Unix shell featuring a recursive descent parser and grammar backtracking.
