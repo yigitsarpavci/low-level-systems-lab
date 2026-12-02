@@ -17,6 +17,7 @@
 
 #include <inttypes.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,6 +135,18 @@ int logger(struct timeline_entry *e) {
 
 #define BANK_NO_MAIN
 #include "../bank_engine.c"
+
+/* Appends formatted text at buf[pos]; clamps on truncation so pos never passes cap - 1. */
+static int appendf(char *buf, size_t cap, int pos, const char *fmt, ...) {
+    if (pos < 0 || (size_t)pos >= cap) return pos;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(buf + pos, cap - (size_t)pos, fmt, ap);
+    va_end(ap);
+    if (n < 0) return pos;
+    if ((size_t)n >= cap - (size_t)pos) return (int)(cap - 1);
+    return pos + n;
+}
 
 static int total_checks = 0;
 static int failed_checks = 0;
@@ -328,25 +341,26 @@ int main(int argc, char **argv) {
         int N = 12 + r * 8;
         int T = 150 + r * 100;
         char *buf = malloc(65536);
-        int pos = snprintf(buf, 65536, "%d\n", N);
+        if (!buf) { perror("malloc"); return 1; }
+        int pos = appendf(buf, 65536, 0, "%d\n", N);
         for (int i = 0; i < N; i++) {
             seed = seed * 1664525u + 1013904223u;
-            pos += snprintf(buf + pos, (size_t)(65536 - pos), "%u%s", seed % 200u, i + 1 == N ? "\n" : " ");
+            pos = appendf(buf, 65536, pos, "%u%s", seed % 200u, i + 1 == N ? "\n" : " ");
         }
-        pos += snprintf(buf + pos, (size_t)(65536 - pos), "%d\n", T);
+        pos = appendf(buf, 65536, pos, "%d\n", T);
         for (int i = 0; i < T; i++) {
             seed = seed * 1664525u + 1013904223u;
             if ((seed % 17u) == 0u)
-                pos += snprintf(buf + pos, (size_t)(65536 - pos), "CHECKPOINT\n");
+                pos = appendf(buf, 65536, pos, "CHECKPOINT\n");
             seed = seed * 1664525u + 1013904223u;
             int s = (int)(seed % (uint32_t)N);
             seed = seed * 1664525u + 1013904223u;
             int d = (int)(seed % (uint32_t)N);
             seed = seed * 1664525u + 1013904223u;
             int a = (int)((seed % 250u) + 1u);
-            pos += snprintf(buf + pos, (size_t)(65536 - pos), "%d %d %d\n", s, d, a);
+            pos = appendf(buf, 65536, pos, "%d %d %d\n", s, d, a);
         }
-        pos += snprintf(buf + pos, (size_t)(65536 - pos), "15\n");
+        pos = appendf(buf, 65536, pos, "15\n");
         run_and_verify_case(buf, (r % 2 == 0) ? 8 : 16);
         free(buf);
     }
