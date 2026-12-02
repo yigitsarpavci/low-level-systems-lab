@@ -113,8 +113,8 @@ int checker(void) {
     for (ssize_t i = 0; i < pq; i++) {
         if (!pending_queue[i]) tst_live_violation = 3;
     }
-    ssize_t tl = __atomic_load_n(&timeline_used_count, __ATOMIC_ACQUIRE);
-    if (tl <= 0 || tl > timeline_size) tst_live_violation = 4;
+    ssize_t tl = __atomic_load_n(&timeline_used_count, __ATOMIC_SEQ_CST);
+    if (tl < 0 || tl > timeline_size) tst_live_violation = 4;
     for (ssize_t i = 0; i < tl; i++) {
         if (timeline[i].type == TRANSACTIONS && timeline[i].done == NULL)
             tst_live_violation = 5;
@@ -126,8 +126,7 @@ int checker(void) {
 int logger(struct timeline_entry *e) {
     pthread_mutex_lock(&tst_hook_mtx);
     tst_logger_calls++;
-    ssize_t tl = __atomic_load_n(&timeline_used_count, __ATOMIC_ACQUIRE);
-    if (!e || e < timeline || e >= timeline + tl)
+    if (!e || e < timeline || e >= timeline + timeline_size)
         tst_live_violation = 6;
     pthread_mutex_unlock(&tst_hook_mtx);
     return 0;

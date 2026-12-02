@@ -41,12 +41,12 @@ Given $N$ accounts, $T$ transfer requests partitioned into segments by `CHECKPOI
 
 ### 1. Lock-Ordered Per-Account Concurrency
 - **False-Sharing Prevention:** Every account owns an independent mutex padded to a 64-byte cache line (`ysa_aligned_mutex_t`), preventing cache-line ping-pong when threads lock adjacent account indices.
-- **Deadlock Freedom:** Each transfer acquires $\ell = \min(\text{src}, \text{dst})$ followed by $h = \max(\text{src}, \text{dst})$ (and only a single lock when $\text{src} = \text{dst}$). Strict total lock ordering breaks circular wait; leaf locks (`ysa_pending_lock`, `ysa_timeline_lock`) never acquire downstream locks.
-- **Oversubscription-Aware Locking:** When $1 < P \le N_{\text{CPU}}$, lock acquisition performs a short bounded `pthread_mutex_trylock` spin with architecture-specific `pause` / `yield` hints before blocking; when $P > N_{\text{CPU}}$, threads block immediately in the kernel so preempted lock holders are not starved.
+- **Deadlock Freedom:** Each transfer acquires $\ell = \min(\text{src}, \text{dst})$ followed by $h = \max(\text{src}, \text{dst})$ (and only a single lock when $\text{src} = \text{dst}$). Strict total lock ordering breaks circular wait; `ysa_pending_lock` is a leaf lock that never acquires downstream locks.
+- **Oversubscription-Aware Locking:** When $1 < P \le N_{\text{CPU}}$, lock acquisition spins up to 400 `pthread_mutex_trylock` iterations with architecture-specific `pause` / `yield` hints before blocking; when $P > N_{\text{CPU}}$, threads block immediately in the kernel so preempted lock holders are not starved.
 
-### 2. Causal Timestamping & Dense Timeline Publishing
+### 2. Causal Timestamping & Lock-Free Timeline Prefix
 - `time_tick` is atomically incremented *while both account locks are held*. Any two attempts touching a shared account serialize on that account's mutex, so their timestamps reflect exact causal application order, while transfers on disjoint accounts commute.
-- Each `timeline_entry` (including its 32-byte signature) is assembled on the calling thread's stack outside global locks and appended into `timeline[timeline_used_count++]` with release semantics before `checker()` and `logger()` run, guaranteeing zero uninitialized gaps in `timeline[0 .. timeline_used_count - 1]`.
+- Each `timeline_entry` (including its 32-byte signature) is assembled on the calling thread's stack, written once to `timeline[ts]`, and marked complete in `ysa_entry_done[ts]` (`SEQ_CST`); whichever thread closes a gap advances `timeline_used_count` lock-free via CAS over the longest contiguous completed prefix, avoiding any global timeline lock while ensuring `timeline[0 .. timeline_used_count - 1]` never contains half-built entries.
 
 ### 3. Checkpoint Barrier & O(K log K) Pending Settlement
 - Workers claim contiguous batches from `ysa_next_index` ($\text{chunk} = \text{clamp}(\lfloor L_s / 8P \rfloor, 1, 128)$) up to `checkpoints[s]` and meet at a generation-counted mutex/condition-variable barrier (`ysa_barrier_t`).
@@ -62,14 +62,14 @@ Wall-clock elapsed times $T_{\text{par}}$ and $T_{\text{seq}}$ are measured in `
 
 ## Performance & Scaling
 
-Measured on Debian 13 (`gcc 14.2.0 -pthread`, $N = 4{,}096$ accounts, $T = 400{,}000$ transfers across 3 checkpoints):
+Measured on Apple M-series ARM64 (`gcc -pthread`, $N = 4{,}096$ accounts, $T = 400{,}000$ transfers across 3 checkpoints):
 
 | Threads ($P$) | $T_{\text{par}}$ (s) | $T_{\text{seq}}$ (s) | Speedup ($S$) | Notes |
 |---:|---:|---:|---:|:---|
-| 1 | 0.879 | 0.842 | `0.96x` | Thread spawn/join and per-account lock overhead vs. single-threaded replay |
-| 2 | 0.572 | 0.838 | `1.47x` | Concurrent 320-bit signature hashing across disjoint account pairs |
-| 4 | 0.484 | 0.852 | `1.76x` | Continued scaling; bounded by shared `time_tick` cache-line traffic |
-| 8 | 0.455 | 0.855 | `1.88x` | Peak throughput; further gain bounded by serial barrier settlement steps |
+| 1 | 0.655 | 0.633 | `0.97x` | Thread spawn/join and per-account lock overhead vs. single-threaded replay |
+| 2 | 0.351 | 0.633 | `1.80x` | Near-linear scaling from parallel 320-bit signature hashing across disjoint accounts |
+| 4 | 0.186 | 0.636 | `3.42x` | Lock-free timeline prefix avoids global lock bottlenecks (`3.18x` under `-O2`) |
+| 8 | 0.157 | 0.644 | `4.10x` | Peak throughput; contended hot-account runs ($N=8, T=100\text{k}$, 4T) drop to `0.85–1.08x` |
 
 ---
 

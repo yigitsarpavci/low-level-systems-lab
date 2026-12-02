@@ -1,6 +1,5 @@
 /*
- * Multithreaded Bank Transaction Engine & Deterministic Serial Replay Verifier
- *
+ * CMPE322 Operating Systems - Project 2: Bank (Threads & Synchronization)
  * Build: gcc bank_engine.c -o bank -pthread
  * Run:   ./bank <input_file> <thread_count>
  */
@@ -43,21 +42,22 @@ typedef struct {
 
 static ysa_aligned_mutex_t *ysa_acct_locks = NULL;
 static ysa_aligned_mutex_t ysa_pending_lock = { .mtx = PTHREAD_MUTEX_INITIALIZER };
-static ysa_aligned_mutex_t ysa_timeline_lock = { .mtx = PTHREAD_MUTEX_INITIALIZER };
 
 static int64_t ysa_next_index __attribute__((aligned(64))) = 0;
 static int64_t ysa_chunk_size __attribute__((aligned(64))) = 1;
 
 static int64_t *ysa_init_balances = NULL;
+static uint8_t *ysa_entry_done = NULL;
 static ssize_t ysa_alloc_nb = -1;
 static ssize_t ysa_alloc_nt = -1;
+static ssize_t ysa_alloc_tl = -1;
 
 static int ysa_thread_count = 1;
 static int ysa_spin_limit = 0;
 static ssize_t ysa_cur_segment = 0;
 static ysa_barrier_t ysa_bar;
 
-/* Pending-check fixpoint helpers (O(K log K) worklist grouped by src) */
+/* Pending-check fixpoint helpers (O(P log P) worklist grouped by src) */
 static ssize_t *ysa_grp_cur = NULL;
 static ssize_t *ysa_grp_end = NULL;
 static ssize_t *ysa_grp_stack = NULL;
@@ -90,6 +90,8 @@ static void *ysa_xmalloc(size_t bytes) {
     return p;
 }
 
+/* Lazily allocate helper arrays so direct calls to parallel_application() or
+ * serial_application() from an external harness also work safely. */
 static void ysa_ensure_helpers(void) {
     ssize_t nb = balances_used_count > balances_size ? balances_used_count : balances_size;
     ssize_t nt = transactions_used_count > transactions_size ? transactions_used_count : transactions_size;
@@ -157,12 +159,18 @@ static void ysa_ensure_helpers(void) {
         timeline = ntl;
         timeline_size = min_tl;
     }
+    if (ysa_alloc_tl < timeline_size || !ysa_entry_done) {
+        free(ysa_entry_done);
+        ysa_entry_done = ysa_xcalloc((size_t)(timeline_size > 0 ? timeline_size : 1), sizeof(uint8_t));
+        ysa_alloc_tl = timeline_size;
+    }
 }
 
 /* ------------------------------------------------------------------ */
-/* Signature Calculation                                               */
+/* Task: Signature Calculation (Section 3.5)                           */
 /* ------------------------------------------------------------------ */
 static void ysa_put_be64(uint8_t *dst_high_end, int64_t val) {
+    /* Writes 64-bit value from high byte (dst_high_end) down to low byte (dst_high_end - 7) */
     uint64_t u = (uint64_t)val;
     for (int j = 0; j < 8; j++)
         *(dst_high_end - j) = (uint8_t)(u >> (56 - 8 * j));
@@ -205,7 +213,7 @@ static void ysa_pack_and_sign(const struct transaction *t, int64_t ts,
 }
 
 /* ------------------------------------------------------------------ */
-/* Input Parsing                                                       */
+/* Input Parsing (Section 3.2)                                         */
 /* ------------------------------------------------------------------ */
 static int64_t ysa_parse_i64(const char *s, const char *err) {
     char *end = NULL;
@@ -227,7 +235,7 @@ static void ysa_read_input(const char *path) {
     balances = ysa_xcalloc((size_t)balances_size, sizeof(int64_t));
     for (ssize_t i = 0; i < balances_used_count; i++) {
         long long b = 0;
-        if (fscanf(f, "%lld", &b) != 1 || b < 0) ysa_die("bad initial balance");
+        if (fscanf(f, "%lld", &b) != 1) ysa_die("bad initial balance");
         balances[i] = (int64_t)b;
     }
 
@@ -256,7 +264,7 @@ static void ysa_read_input(const char *path) {
         } else {
             int64_t s = ysa_parse_i64(tok, "bad transaction src");
             long long d = 0, a = 0;
-            if (fscanf(f, "%lld %lld", &d, &a) != 2 || a < 0) ysa_die("bad transaction");
+            if (fscanf(f, "%lld %lld", &d, &a) != 2) ysa_die("bad transaction");
             struct transaction *tr = &transactions[transactions_used_count];
             tr->ID = transactions_used_count;
             tr->src = (ssize_t)s;
@@ -268,11 +276,11 @@ static void ysa_read_input(const char *path) {
     }
 
     long long r = 0;
-    if (fscanf(f, "%lld", &r) != 1 || r < 0) r = 0;
+    if (fscanf(f, "%lld", &r) != 1) r = 0;
     rate = (int64_t)r;
     fclose(f);
 
-    checkpoints[checkpoints_used_count++] = transactions_used_count;
+    checkpoints[checkpoints_used_count++] = transactions_used_count; /* Last checkpoint: END = T */
 
     for (ssize_t i = 0; i < transactions_used_count; i++) {
         if (transactions[i].src < 0 || transactions[i].src >= balances_used_count ||
@@ -342,14 +350,23 @@ static inline void ysa_fast_lock(pthread_mutex_t *m) {
     pthread_mutex_lock(m);
 }
 
-static ssize_t ysa_append_timeline(const struct timeline_entry *src) {
-    ysa_fast_lock(&ysa_timeline_lock.mtx);
-    ssize_t slot = timeline_used_count;
-    if (slot >= timeline_size) ysa_die("timeline capacity exceeded");
-    timeline[slot] = *src;
-    __atomic_store_n(&timeline_used_count, slot + 1, __ATOMIC_RELEASE);
-    pthread_mutex_unlock(&ysa_timeline_lock.mtx);
-    return slot;
+/* Writes the completed entry at timeline[ts] and lock-free advances
+ * timeline_used_count over the longest contiguous completed prefix, so
+ * [0 .. timeline_used_count - 1] never contains half-built entries and
+ * threads never contend on a global timeline mutex. */
+static ssize_t ysa_commit_timeline_at(int64_t ts, const struct timeline_entry *src) {
+    if (ts < 0 || ts >= timeline_size) ysa_die("timeline capacity exceeded");
+    timeline[ts] = *src;
+    __atomic_store_n(&ysa_entry_done[ts], 1, __ATOMIC_SEQ_CST);
+
+    for (;;) {
+        ssize_t c = __atomic_load_n(&timeline_used_count, __ATOMIC_SEQ_CST);
+        if (c >= timeline_size || !__atomic_load_n(&ysa_entry_done[c], __ATOMIC_SEQ_CST))
+            break;
+        __atomic_compare_exchange_n(&timeline_used_count, &c, c + 1, 0,
+                                    __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+    }
+    return (ssize_t)ts;
 }
 
 static ssize_t ysa_publish_seq_entry(enum timeline_entry_types type,
@@ -364,10 +381,7 @@ static ssize_t ysa_publish_seq_entry(enum timeline_entry_types type,
     if (type == TRANSACTIONS && ok)
         ysa_pack_and_sign(t, ts, &e.signature);
 
-    ssize_t slot = timeline_used_count;
-    timeline[slot] = e;
-    __atomic_store_n(&timeline_used_count, slot + 1, __ATOMIC_RELEASE);
-    return slot;
+    return ysa_commit_timeline_at(ts, &e);
 }
 
 static inline void ysa_check_and_log(ssize_t slot) {
@@ -376,7 +390,7 @@ static inline void ysa_check_and_log(ssize_t slot) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Barrier & Parallel Execution                                        */
+/* Barrier & Parallel Execution (Tasks 1, 2, 3)                        */
 /* ------------------------------------------------------------------ */
 static void ysa_barrier_init(ysa_barrier_t *b, int n) {
     pthread_mutex_init(&b->m, NULL);
@@ -406,6 +420,12 @@ static void ysa_barrier_wait(ysa_barrier_t *b, void (*action)(void)) {
     pthread_mutex_unlock(&b->m);
 }
 
+/* Rule 8 inside critical section:
+ * (a) perform operation (update balances or push to pending_queue)
+ * (b) compute signature (executed transactions only)
+ * (c) checker(), then logger()
+ * (d) exit critical section (release account locks)
+ */
 static void ysa_attempt_transaction(struct transaction *t) {
     ssize_t lo = t->src < t->dst ? t->src : t->dst;
     ssize_t hi = t->src < t->dst ? t->dst : t->src;
@@ -416,13 +436,13 @@ static void ysa_attempt_transaction(struct transaction *t) {
     int64_t src_bal = balances[t->src];
     int ok = (src_bal >= t->amount);
 
-    if (ok) {
+    if (ok) { /* (a) execute transfer */
         if (t->src != t->dst) {
             __atomic_store_n(&balances[t->src], src_bal - t->amount, __ATOMIC_RELAXED);
             __atomic_store_n(&balances[t->dst], balances[t->dst] + t->amount, __ATOMIC_RELAXED);
         }
         __atomic_store_n(&t->succeded, 1, __ATOMIC_RELAXED);
-    } else {
+    } else {  /* (a) failed attempt -> move to pending queue */
         ysa_fast_lock(&ysa_pending_lock.mtx);
         ysa_pending_push(t);
         pthread_mutex_unlock(&ysa_pending_lock.mtx);
@@ -436,13 +456,14 @@ static void ysa_attempt_transaction(struct transaction *t) {
     e.is_successful = ok ? 1 : 0;
     e.type = TRANSACTIONS;
     e.timestamp = ts;
-    if (ok)
+    if (ok) { /* (b) signature for executed transaction */
         ysa_pack_and_sign(t, ts, &e.signature);
+    }
 
-    ssize_t slot = ysa_append_timeline(&e);
-    ysa_check_and_log(slot);
+    ssize_t slot = ysa_commit_timeline_at(ts, &e);
+    ysa_check_and_log(slot); /* (c) checker(), then logger() */
 
-    if (hi != lo) pthread_mutex_unlock(&ysa_acct_locks[hi].mtx);
+    if (hi != lo) pthread_mutex_unlock(&ysa_acct_locks[hi].mtx); /* (d) */
     pthread_mutex_unlock(&ysa_acct_locks[lo].mtx);
 }
 
@@ -454,6 +475,9 @@ static int ysa_cmp_pending(const void *pa, const void *pb) {
     return (a->ID > b->ID) - (a->ID < b->ID);
 }
 
+/* Rule 5(b): Runs at barrier with all worker threads blocked (settled state).
+ * Groups pending transactions by src sorted by amount ascending and propagates
+ * credits via a worklist until no remaining pending entry can execute. */
 static void ysa_run_pending_checks(void) {
     ssize_t n = pending_queue_used_count;
     if (n == 0) return;
@@ -569,7 +593,7 @@ int parallel_application(void) {
     ncpus = sysconf(_SC_NPROCESSORS_ONLN);
 #endif
     if (ncpus < 1) ncpus = 1;
-    ysa_spin_limit = (n > 1 && n <= (int)ncpus) ? 64 : 0;
+    ysa_spin_limit = (n > 1 && n <= (int)ncpus) ? 400 : 0;
 
     ysa_cur_segment = 0;
     ysa_next_index = 0;
@@ -578,6 +602,8 @@ int parallel_application(void) {
     pending_queue_used_count = 0;
     if (ysa_alloc_nt > 0)
         memset(ysa_in_pending, 0, (size_t)ysa_alloc_nt * sizeof(uint8_t));
+    if (ysa_alloc_tl > 0)
+        memset(ysa_entry_done, 0, (size_t)ysa_alloc_tl * sizeof(uint8_t));
 
     ysa_set_chunk(checkpoints_used_count > 0 ? checkpoints[0] : 0);
     ysa_barrier_init(&ysa_bar, n);
@@ -596,7 +622,7 @@ int parallel_application(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Serial Replay & Validation                                          */
+/* Task 4: Serial Replay & Validation                                  */
 /* ------------------------------------------------------------------ */
 static int ysa_cmp_timeline(const void *a, const void *b) {
     int64_t x = ((const struct timeline_entry *)a)->timestamp;
@@ -628,7 +654,7 @@ int serial_application(void) {
             if (ok != (e->is_successful != 0))
                 ysa_serial_mismatch = 1;
 
-            if (ok) {
+            if (ok) { /* (a) */
                 if (t->src != t->dst) {
                     balances[t->src] -= t->amount;
                     balances[t->dst] += t->amount;
@@ -637,7 +663,7 @@ int serial_application(void) {
                 if (ysa_in_pending[t->ID])
                     ysa_pending_remove_at(ysa_pending_pos[t->ID]);
 
-                signature_calculator_output_t sig;
+                signature_calculator_output_t sig; /* (b) */
                 ysa_pack_and_sign(t, e->timestamp, &sig);
                 if (memcmp(sig.bytes, e->signature.bytes, 32) != 0)
                     ysa_serial_mismatch = 1;
@@ -663,7 +689,7 @@ int serial_application(void) {
 
         time_tick = e->timestamp + 1;
         __atomic_store_n(&timeline_used_count, i + 1, __ATOMIC_RELEASE);
-        checker();
+        checker(); /* (c) */
         logger(e);
     }
 
@@ -671,6 +697,9 @@ int serial_application(void) {
     return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* Task 5: Speedup, Output & Main                                      */
+/* ------------------------------------------------------------------ */
 int speedup(void) {
     speedup_value = ysa_t_par > 0.0 ? (ysa_t_seq / ysa_t_par) : 0.0;
     return 0;
@@ -718,6 +747,7 @@ int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &ts_end);
     ysa_t_par = ysa_elapsed_sec(ts_start, ts_end);
 
+    /* Save parallel run final state */
     size_t nb_alloc = balances_used_count > 0 ? (size_t)balances_used_count : 1;
     size_t nt_alloc = transactions_used_count > 0 ? (size_t)transactions_used_count : 1;
 
@@ -729,6 +759,7 @@ int main(int argc, char **argv) {
     for (ssize_t i = 0; i < transactions_used_count; i++)
         par_ab[i] = (transactions[i].succeded == -1) ? 1 : 0;
 
+    /* Step 3: Restore initial conditions while keeping timeline intact */
     if (balances_used_count > 0)
         memcpy(balances, ysa_init_balances, (size_t)balances_used_count * sizeof(int64_t));
     for (ssize_t i = 0; i < transactions_used_count; i++)
