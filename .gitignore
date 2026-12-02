@@ -21,3 +21,11 @@
 07-linux-ipc-game-subsystem/tests/test_ipc
 *.dSYM/
 07-linux-ipc-game-subsystem/docs/
+
+# Build outputs and local handouts of 08-pthread-bank-transaction-engine
+08-pthread-bank-transaction-engine/bank
+08-pthread-bank-transaction-engine/tests/test_bank
+08-pthread-bank-transaction-engine/docs/
+08-pthread-bank-transaction-engine/report/*.aux
+08-pthread-bank-transaction-engine/report/*.log
+08-pthread-bank-transaction-engine/[0-9][0-9][0-9][0-9][0-9][0-9][0-9]*_*

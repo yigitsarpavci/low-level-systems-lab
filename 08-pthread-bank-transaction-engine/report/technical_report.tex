@@ -1,0 +1,72 @@
+\documentclass[9pt,a4paper]{extarticle}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.25cm,top=1.05cm,bottom=1.05cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{amsmath}
+
+\definecolor{accent}{HTML}{1B365D}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+
+\titleformat{\section}{\normalsize\bfseries\color{accent}}{\thesection.}{0.4em}{}[\vspace{-3pt}\textcolor{accent!35}{\rule{\linewidth}{0.4pt}}]
+\titlespacing*{\section}{0pt}{3.5pt}{1.5pt}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\color{accent} Multithreaded Bank Transaction Engine \& Replay Verifier}\\[1pt]
+    {\small POSIX Threads, Lock-Ordered Concurrency \& Checkpoint Barriers \quad|\quad \textbf{Yi\u{g}it Sarp Avc\i}}
+\end{center}
+\vspace{-5pt}
+
+\section{Architecture \& Concurrency Control}
+\texttt{parallel\_application()} spawns $P = \text{thread\_count}$ POSIX threads that process transfers segment by segment between checkpoints. Synchronization is structured for concurrent throughput without race conditions, negative balances, or deadlocks:
+\begin{itemize}[leftmargin=1.3em,itemsep=1.5pt,topsep=1.5pt]
+    \item \textbf{Fine-Grained Per-Account Locking \& Deadlock Freedom:} Each account owns an independent mutex padded to 64 bytes (\texttt{ysa\_aligned\_mutex\_t}) to eliminate false sharing between adjacent accounts. A transfer locks $\ell = \min(\text{src},\text{dst})$ then $h = \max(\text{src},\text{dst})$ (acquiring only one lock when $\text{src}=\text{dst}$). Total lock ordering eliminates circular wait; leaf locks (\texttt{ysa\_pending\_lock}, \texttt{ysa\_timeline\_lock}) never acquire other locks. When $1 < P \le N_{\text{CPU}}$, lock acquisition performs a brief bounded \texttt{trylock} spin with CPU \texttt{pause}/\texttt{yield} hints before blocking; when oversubscribed ($P > N_{\text{CPU}}$), threads block immediately so preempted lock holders are never starved.
+    \item \textbf{Critical Section Ordering:} While holding the account lock(s), each attempt executes in strict order: \textbf{(a)} check $\texttt{balances[src]} \ge \texttt{amount}$; if sufficient, update \texttt{balances} atomically (skipping redundant self-writes if $\text{src}=\text{dst}$) and set $\texttt{succeded}=1$, otherwise append the transaction to \texttt{pending\_queue} with release semantics; \textbf{(b)} atomically fetch-and-increment \texttt{time\_tick} and, if executed, compute the 32-byte signature concurrently outside any global lock; \textbf{(c)} append the completed entry to \texttt{timeline} before advancing \texttt{timeline\_used\_count}, then invoke \texttt{checker()} followed by \texttt{logger()}; \textbf{(d)} unlock account mutexes.
+\end{itemize}
+
+\section{Causal Timestamp Ordering \& Timeline Integrity}
+Advancing \texttt{time\_tick} \emph{while both account locks are held} guarantees serializability: any two attempts touching a common account acquire that account's lock sequentially, so their timestamp order matches their exact real execution order, while attempts on disjoint accounts commute. Constructing each \texttt{timeline\_entry} (including its signature) on the thread stack and publishing it into \texttt{timeline[timeline\_used\_count++]} ensures that \texttt{timeline[0..timeline\_used\_count-1]} is always a dense prefix of completely initialized entries with zero uninitialized holes when \texttt{checker()} and \texttt{logger()} inspect global state concurrently.
+
+\section{Checkpoint Synchronization \& $O(K \log K)$ Pending Settlement}
+Within segment $s$, threads dynamically claim contiguous batches from \texttt{ysa\_next\_index} ($\text{chunk} = \text{clamp}(\lfloor L_s / 8P \rfloor, 1, 128)$) up to \texttt{checkpoints[$s$]}, amortizing atomic contention while balancing tail load. At the segment end, all threads synchronize on a generation-counted mutex/condition-variable barrier (\texttt{ysa\_barrier\_t}). The last arriving thread executes the checkpoint action while all peers remain blocked:
+\textbf{(a) Settle:} guaranteed by the barrier---all earlier transactions are executed or in \texttt{pending\_queue}, and no subsequent segment transaction has started.
+\textbf{(b) Pending Check:} rather than $O(K^2)$ repeated full passes over long dependency chains of $K$ pending items, entries are grouped by \texttt{src} sorted by \texttt{amount} ascending and drained via a credit-propagation worklist in $O(K \log K)$ time. An account tries its smallest pending transfer first and is re-queued onto the worklist whenever credited as a destination, reaching the exact fixpoint where no remaining entry in \texttt{pending\_queue} can execute. Each executed retry gets a fresh timestamp, signature, \texttt{checker()}, and \texttt{logger()} call.
+\textbf{(c--d) Rate / End:} on intermediate checkpoints, \texttt{rate} is added to all accounts and logged as \texttt{CHECKPOINTS}; at the final checkpoint ($T$), remaining pending items are marked $\texttt{succeded}=-1$ and \texttt{END} is logged without applying a rate.
+
+\section{Signature, Serial Replay \& Speedup Analysis}
+\textbf{Signature:} The five 64-bit fields (\texttt{src}, \texttt{dst}, \texttt{amount}, \texttt{timestamp}, \texttt{ID}) are packed big-endian into bytes $39\text{--}0$, XORed with \texttt{signature\_mask\_input}, compressed from 320 to 256 bits by dropping every bit $i \equiv 3 \pmod 5$ while preserving bit order, and XORed with \texttt{signature\_mask\_output}.
+\textbf{Serial Replay:} After restoring initial balances and states, \texttt{serial\_application()} sorts \texttt{timeline} by \texttt{timestamp} via \texttt{qsort} and replays every entry single-threaded, verifying identical outcomes, signatures, final balances, and aborted IDs (\texttt{SEQ == PAR}) while keeping \texttt{time\_tick}, \texttt{pending\_queue}, and \texttt{timeline\_used\_count} synchronized before each \texttt{checker()}/\texttt{logger()} call. Wall-clock times $T_{\text{par}}$ and $T_{\text{seq}}$ are measured with \texttt{CLOCK\_MONOTONIC}, giving $S = T_{\text{seq}} / T_{\text{par}}$.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}rrrrp{9.8cm}@{}}
+\toprule
+\textbf{Threads} & \textbf{$T_{\text{par}}$ (s)} & \textbf{$T_{\text{seq}}$ (s)} & \textbf{Speedup $S$} & \textbf{Scaling Behavior ($N=4096,\; T=400\text{k}$, 3 Checkpoints, Debian 13)} \\
+\midrule
+1 & 0.879 & 0.842 & $0.96\times$ & Baseline pthread + lock overhead vs.\ single-threaded replay + \texttt{qsort} \\
+2 & 0.572 & 0.838 & $1.47\times$ & Parallel signature computation across disjoint account locks \\
+4 & 0.484 & 0.852 & $1.76\times$ & Continued scaling bounded by atomic \texttt{time\_tick} \& timeline publish \\
+8 & 0.455 & 0.855 & $1.88\times$ & Peak throughput; further scaling bounded by serial checkpoint/rate steps \\
+\bottomrule
+\end{tabular}
+\vspace{-4pt}
+\end{table}
+
+\section{Design Assumptions \& Verification}
+\textbf{Explicit Assumptions:} (1) Pending entries whose source balance remains insufficient at a checkpoint stay queued without generating redundant failed timeline ticks; only executable retries produce new signed entries. (2) \texttt{succeded} is $1$ (executed), $-1$ (aborted at \texttt{END}), or $0$ (unsettled); \texttt{is\_successful} is $1$/$0$ for executed/failed \texttt{TRANSACTIONS} and $1$ for \texttt{CHECKPOINTS}/\texttt{END}. (3) \texttt{PAR\_ABORTED}/\texttt{SEQ\_ABORTED} print only the label when no transactions abort. (4) Leading or consecutive \texttt{CHECKPOINT} lines form valid empty segments that still settle and apply \texttt{rate}.
+
+\textbf{Testing:} Built cleanly under \texttt{gcc -Wall -Wextra -Werror -pedantic -pthread} on Debian 13 (GCC 14.2) and macOS. Automated C test suite (\texttt{make test}, 278 checks) embeds a concurrent live \texttt{checker()}/\texttt{logger()} and an independent signature verifier across specification walkthroughs, boundary cases ($T=0$, $N=1$, self-transfers, consecutive checkpoints, dependency chains), and multi-threaded stress runs, also passing ThreadSanitizer, AddressSanitizer, and UBSan with zero errors or leaks.
+
+\end{document}

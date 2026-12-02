@@ -4,13 +4,14 @@
 [![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Seven systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RISC-V pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) with a RISC-V ISA extension analysis, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, and a POSIX IPC game subsystem built on FIFOs, signals, and `dlopen` hot-swapping. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 test checks; the RISC-V, Verilator, and CoreMark studies need their simulators or host toolchain and are reproduced locally.
+Eight systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RISC-V pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) with a RISC-V ISA extension analysis, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, a POSIX IPC game subsystem built on FIFOs, signals, and `dlopen` hot-swapping, and a multithreaded `pthread` bank transaction engine with checkpoint barriers and deterministic serial replay verification. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 checks and the bank engine's 278 checks (721 C test checks total); the RISC-V, Verilator, and CoreMark studies need their simulators or host toolchain and are reproduced locally.
 
 ---
 
 ## Quick Start
 
 ```bash
+make -C 08-pthread-bank-transaction-engine test # Pthread bank engine + replay tests (278 checks)
 make -C 07-linux-ipc-game-subsystem test        # POSIX IPC tests (needs gcc + libncurses-dev)
 cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference grader
 ```
@@ -28,6 +29,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 | **[05. RISC-V Pipeline & Hazard Analysis](./05-riscv-pipeline-hazard-analysis)** | RISC-V Assembly (RV32I), SystemVerilog | Verilator & GTKWave | 5-Stage Pipeline, Data Forwarding, Load-Use Stalls, Jump Flushing |
 | **[06. RISC-V Cache & Memory Hierarchy Analysis](./06-riscv-cache-hierarchy-analysis)** | RISC-V (RV32GC), SystemVerilog RTL | CORE-V Wally | Harvard L1 `I$`/`D$`, Write-Back vs. Write-Through, Unified PIPT L2 Design |
 | **[07. Linux IPC Game Subsystem](./07-linux-ipc-game-subsystem)** | C11, POSIX, Bash | Linux / POSIX.1-2008 | Non-Blocking FIFOs, POSIX Signals, `dlopen`/`dlsym` Hot-Swapping, Circular Ring Buffer, `fork`/`exec` |
+| **[08. Pthread Bank Transaction Engine](./08-pthread-bank-transaction-engine)** | C11, POSIX Threads | Linux / macOS (`pthread`) | Lock-Ordered Per-Account Mutexes, Checkpoint Barriers, $O(K \log K)$ Pending Settlement, Replay Verification |
 
 ---
 
@@ -81,6 +83,12 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 - **Verification:** A dependency-free C test suite (`make test`, 443 checks) covers the ring buffer, signal delivery, FIFO decoding, the dynamic loader, and `dispatch()`; it runs in GitHub Actions.
 - **Origin:** Built on the CMPE 322 (Operating Systems) game skeleton; the student implementation lives in `2D_SPACE_SHOOTER/implementation/`. It started as a standalone repository and was merged into this lab.
 
+### 8. Pthread Bank Transaction Engine (`08-pthread-bank-transaction-engine`)
+- **Design:** Concurrent account-to-account money transfer engine in C / `pthread` paired with a single-threaded timestamp-ordered replay verifier (`SEQ == PAR`).
+- **Deadlock-Free Per-Account Locking:** Cache-line-aligned per-account mutexes (`64 B`) acquired in ascending account index order ($\min(\text{src},\text{dst})$ then $\max(\text{src},\text{dst})$), with bounded `trylock` spinning when $P \le N_{\text{CPU}}$ and immediate blocking when oversubscribed.
+- **Checkpoints & Settlement:** Workers claim dynamic chunks up to each checkpoint and synchronize on a generation-counted mutex/condition-variable barrier; pending transfers are settled to a fixpoint in $O(K \log K)$ time via a per-account sorted worklist before applying the checkpoint interest rate.
+- **Signatures & Verification:** Every executed transfer packs a big-endian 40-byte block compressed to a 256-bit signature ($i \bmod 5 = 3$ bit drop + input/output XOR masks). `make test` runs 278 automated checks in GitHub Actions with live concurrent invariant hooks.
+
 ---
 
 ## Scope & Limitations
@@ -130,6 +138,11 @@ make build-report
 cd ../07-linux-ipc-game-subsystem
 make test    # unit tests (443 checks)
 make run     # play the autonomous demo
+
+# 8. Build and test the Pthread Bank Transaction Engine
+cd ../08-pthread-bank-transaction-engine
+make test    # concurrency & replay tests (278 checks)
+make run     # sample checkpointed transfer run
 ```
 
 ---
