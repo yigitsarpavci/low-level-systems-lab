@@ -58,7 +58,7 @@ The bare-metal testbenches are linked via `linker.ld` against the processor's ph
 
 ### Part I: Pipeline Stage Offset (`PCF` vs. `PCD`/`InstrD`)
 
-In `fibonacci.objdump`, comparing Fetch (`PCF`) and Decode (`PCD`/`InstrD`) at `310–320 ps` (marker `314 ps`) shows instructions staggered by one cycle across inter-stage registers:
+In the disassembly of the lab-provided Fibonacci test program (`fibonacci.objdump`, not included in this repo), comparing Fetch (`PCF`) and Decode (`PCD`/`InstrD`) at `310–320 ps` (marker `314 ps`) shows instructions staggered by one cycle across inter-stage registers:
 
 | Cycle Window | Fetch (`PCF`) | Decode (`PCD` / `InstrD`) | Execute (`PCE`) |
 | :--- | :--- | :--- | :--- |
@@ -202,6 +202,7 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 - **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization profiling on Apple M2 with RISC-V ISA extension analysis.
 - **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
 - **[07. Linux IPC Game Subsystem](../07-linux-ipc-game-subsystem)**: POSIX IPC input subsystem using non-blocking FIFOs, signals, `dlopen`/`dlsym`, and `fork`/`exec` workers.
+- **[08. Pthread Bank Transaction Engine](../08-pthread-bank-transaction-engine)**: Multithreaded pthread transfer engine with lock-ordered per-account mutexes, checkpoint barriers and serial replay verification.
 
 ---
 

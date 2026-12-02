@@ -14,7 +14,7 @@ Multiple worker threads execute account-to-account transfers concurrently betwee
 - [Overview](#overview)
 - [Architecture](#architecture)
   - [1. Lock-Ordered Per-Account Concurrency](#1-lock-ordered-per-account-concurrency)
-  - [2. Causal Timestamping & Dense Timeline Publishing](#2-causal-timestamping--dense-timeline-publishing)
+  - [2. Causal Timestamping & Lock-Free Timeline Prefix](#2-causal-timestamping--lock-free-timeline-prefix)
   - [3. Checkpoint Barrier & O(K log K) Pending Settlement](#3-checkpoint-barrier--ok-log-k-pending-settlement)
   - [4. 320-to-256-Bit Transaction Signature](#4-320-to-256-bit-transaction-signature)
   - [5. Deterministic Serial Replay & Speedup](#5-deterministic-serial-replay--speedup)
@@ -129,13 +129,13 @@ The same target runs automatically in GitHub Actions on every push.
 
 ## Related Projects
 
-- **[01. Zero-Libc x86-64 CPU Scheduler](../01-x86-64-cpu-scheduler)**
-- **[02. Bare-Metal RISC-V Navigator](../02-bare-metal-riscv-simulator)**
-- **[03. Unix Command Interpreter](../03-unix-command-interpreter)**
-- **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**
-- **[05. RISC-V Pipeline & Hazard Analysis](../05-riscv-pipeline-hazard-analysis)**
-- **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**
-- **[07. Linux IPC Game Subsystem](../07-linux-ipc-game-subsystem)**
+- **[01. Zero-Libc x86-64 CPU Scheduler](../01-x86-64-cpu-scheduler)**: Zero-libc CPU scheduling simulator in x86-64 GNU Assembly using direct Linux kernel syscalls.
+- **[02. Bare-Metal RISC-V Navigator](../02-bare-metal-riscv-simulator)**: Bare-metal RISC-V assembly simulation for fuel-constrained westward navigation on Spike.
+- **[03. Unix Command Interpreter](../03-unix-command-interpreter)**: Modular C11 command interpreter featuring a backtracking parser and state engine.
+- **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization profiling on Apple M2 with RISC-V ISA extension analysis.
+- **[05. RISC-V Pipeline & Hazard Analysis](../05-riscv-pipeline-hazard-analysis)**: Cycle-by-cycle CORE-V Wally (`rv32i`) 5-stage pipeline and hazard analysis using Verilator and GTKWave.
+- **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
+- **[07. Linux IPC Game Subsystem](../07-linux-ipc-game-subsystem)**: POSIX IPC input subsystem using non-blocking FIFOs, signals, `dlopen`/`dlsym`, and `fork`/`exec` workers.
 
 ---
 

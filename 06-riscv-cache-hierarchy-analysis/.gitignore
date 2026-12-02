@@ -18,7 +18,7 @@ report/*.fdb_latexmk
 
 # Archived local course & submission artifacts
 descriptions/
-prelab4_FF78_G17.pdf
-prelab4_FF78_G17.tex
-report/prelab4_FF78_G17.pdf
-report/prelab4_FF78_G17.tex
+prelab4_*.pdf
+prelab4_*.tex
+report/prelab4_*.pdf
+report/prelab4_*.tex

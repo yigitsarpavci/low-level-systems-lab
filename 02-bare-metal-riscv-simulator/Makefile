@@ -44,7 +44,7 @@ debug: $(TARGET)
 
 # Run inside CMPE 344 Docker container
 docker-build:
-	docker run --rm -v $$(CURDIR):/workspace -w /workspace ghcr.io/bouncmpe/labs344 make all
+	docker run --rm -v "$(CURDIR)":/workspace -w /workspace ghcr.io/bouncmpe/labs344 make all
 
 docker-run:
-	docker run -it --rm -v $$(CURDIR):/workspace -w /workspace ghcr.io/bouncmpe/labs344 make run
+	docker run -it --rm -v "$(CURDIR)":/workspace -w /workspace ghcr.io/bouncmpe/labs344 make run

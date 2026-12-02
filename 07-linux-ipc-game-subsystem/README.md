@@ -6,6 +6,8 @@
 
 A high-performance **Inter-Process Communication (IPC)** engine and autonomous gameplay controller engineered for a real-time 2D space shooter in **C11 / POSIX**. Developed as part of the **CMPE 322 (Operating Systems)** curriculum at **Boğaziçi University**.
 
+> **Attribution:** the game itself (everything in `2D_SPACE_SHOOTER/` outside `implementation/`) is the course-provided skeleton, kept with its original author headers. My work is the IPC and automation layer in `implementation/` and the top-level build and test tooling.
+
 ---
 
 ## Table of Contents
@@ -25,10 +27,10 @@ A high-performance **Inter-Process Communication (IPC)** engine and autonomous g
 - [Project Structure](#project-structure)
 - [Prerequisites & Environment](#prerequisites--environment)
 - [Build and Run](#build-and-run)
-  - [Autonomous Mode (Student FIFO Subsystem)](#1-autonomous-mode-student-fifo-subsystem)
+  - [Autonomous Mode (FIFO Input Subsystem)](#1-autonomous-mode-fifo-input-subsystem)
   - [Interactive Mode (Keyboard)](#2-interactive-mode-keyboard)
-  - [Submission Package Generation](#3-submission-package-generation)
-- [Verification & Submission Compliance](#verification--submission-compliance)
+  - [Packaging](#3-packaging)
+- [Verification](#verification)
 - [Related Projects](#related-projects)
 - [License](#license)
 
@@ -89,7 +91,7 @@ The simulation places the player's spacecraft in a hostile sector filled with ce
 |           |                 (u, d, l, r, f) /                      \ (s, g)       |
 |           v                                v                        v             |
 |   +-------------------+          +------------------+      +-------------------+  |
-|   | signal_handler()  | -------> | Signal-Safe Ring   |      | child_create()    |  |
+|   | signal_handler()  | -------> | Signal-Safe Ring |      | child_create()    |  |
 |   | (sigaction setup) | Push Op  | Buffer (ring[])  |      | (fork + exec)     |  |
 |   +-------------------+          +------------------+      +-------------------+  |
 |                                            ^                         |            |
@@ -261,10 +263,10 @@ The game scenario is won automatically by `implementation/ctl.sh`:
     ├── input_keyboard.c                    # Reference keyboard polling input
     ├── levels/
     │   └── level01.txt                     # Celestial sector level map
-    └── implementation/                     # Student IPC & Automation Layer
+    └── implementation/                     # IPC & Automation Layer (my code)
         ├── fifo_management.h               # Shared library exported interface
         ├── fifo_management.c               # Non-blocking FIFO read/write engine
-        ├── input_student.h                 # Student input subsystem header
+        ├── input_student.h                 # Input subsystem header
         ├── input_student.c                 # dlopen, signal, ring buffer, and polling
         ├── shield.c                        # Dedicated shield worker process
         ├── gather.c                        # Dedicated gather worker process
@@ -291,7 +293,7 @@ sudo apt install build-essential libncurses-dev
 
 ## Build and Run
 
-### 1. Autonomous Mode (Student FIFO Subsystem)
+### 1. Autonomous Mode (FIFO Input Subsystem)
 
 Compile and launch the automated winning controller on Level 1:
 
@@ -327,9 +329,9 @@ cd 2D_SPACE_SHOOTER
 - `P`: Pause / Resume simulation
 - `Q`: Quit simulation
 
-### 3. Submission Package Generation
+### 3. Packaging
 
-To generate the clean academic `.zip` archive containing only the `implementation/` directory:
+To generate a clean `.zip` archive containing only the `implementation/` directory:
 
 ```bash
 make pack
@@ -337,9 +339,9 @@ make pack
 
 ---
 
-## Verification & Submission Compliance
+## Verification
 
-This implementation strictly complies with all academic and operational constraints defined in the course specification:
+The implementation meets these constraints:
 
 - [x] **Zero Compiler Warnings:** Builds cleanly under `-Wall -Wextra -O2`.
 - [x] **Runtime Dynamic Loading:** Utilizes `dlopen()` and `dlsym()`; no static linkage of `libfifo_management.so`.
@@ -375,7 +377,7 @@ The same target runs in GitHub Actions on every push.
 - **[04. CoreMark Performance Profiling](../04-coremark-performance-profiling)**: Empirical EEMBC CoreMark v1.0 compiler optimization profiling on Apple M2 with RISC-V ISA extension analysis.
 - **[05. RISC-V Pipeline & Hazard Analysis](../05-riscv-pipeline-hazard-analysis)**: Cycle-by-cycle CORE-V Wally (`rv32i`) 5-stage pipeline and hazard analysis using Verilator and GTKWave.
 - **[06. RISC-V Cache & Memory Hierarchy Analysis](../06-riscv-cache-hierarchy-analysis)**: Harvard L1 `I$`/`D$` cache parameterization, write-back consistency, and unified L2 design on CORE-V Wally.
-- **[08. Pthread Bank Transaction Engine](../08-pthread-bank-transaction-engine)**: Multithreaded `pthread` bank transfer engine with lock-ordered per-account mutexes, checkpoint barriers, and deterministic serial replay verification.
+- **[08. Pthread Bank Transaction Engine](../08-pthread-bank-transaction-engine)**: Multithreaded pthread transfer engine with lock-ordered per-account mutexes, checkpoint barriers and serial replay verification.
 
 ---
 

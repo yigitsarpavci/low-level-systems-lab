@@ -15,4 +15,4 @@ build/
 *~
 *.swp
 .vscode/
-prelab1_FF78_G17.s
+prelab1_*.s

@@ -30,11 +30,11 @@ report/*.fdb_latexmk
 
 # Archived local course artifacts
 descriptions/
-prelab3_FF78_G17.s
+prelab3_*.s
 prelab3_FFXX_GXX.s
-src/prelab3_FF78_G17.s
+src/prelab3_*.s
 src/prelab3_FFXX_GXX.s
-prelab3_FF78_G17.pdf
-prelab3_FF78_G17.tex
-report/prelab3_FF78_G17.pdf
-report/prelab3_FF78_G17.tex
+prelab3_*.pdf
+prelab3_*.tex
+report/prelab3_*.pdf
+report/prelab3_*.tex
