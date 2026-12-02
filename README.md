@@ -1,4 +1,4 @@
-# Low-Level Systems & Computer Architecture Lab
+# Low-Level Systems & Architecture Lab
 
 [![CI](https://github.com/yigitsarpavci/low-level-systems-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/yigitsarpavci/low-level-systems-lab/actions/workflows/ci.yml)
 [![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
@@ -91,7 +91,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 
 ---
 
-## Scope & Limitations
+## Known Limitations
 
 - The x86-64 scheduler targets Linux syscalls and does not run on macOS; the RISC-V modules need Spike, Verilator, or the CORE-V Wally toolchain.
 - CoreMark numbers come from one Apple M2 laptop; the RISC-V extension comparison is a theoretical projection rather than simulated runs.
@@ -149,12 +149,4 @@ make run     # sample checkpointed transfer run
 
 ## License
 
-This repository is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
-
----
-
-## Author
-
-**Yiğit Sarp Avcı**  
-Computer Engineering Student @ Boğaziçi University  
-[GitHub Profile](https://github.com/yigitsarpavci) · [LinkedIn](https://www.linkedin.com/in/yigitsarpavci)
+[MIT](LICENSE) · Yiğit Sarp Avcı · [GitHub](https://github.com/yigitsarpavci) · [LinkedIn](https://www.linkedin.com/in/yigitsarpavci)
