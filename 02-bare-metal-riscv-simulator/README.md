@@ -28,7 +28,7 @@ A bare-metal **RISC-V (RV32IM)** assembly simulation modeling fuel-constrained f
 
 ## Overview
 
-**Solar Escape** is a bare-metal assembly program designed to solve a complex route selection and resource management problem directly on the RISC-V processor architecture without any operating system overhead. It adheres strictly to standard RISC-V procedure calling conventions, manual stack framing, and bare-metal memory sectioning (ROM/RAM division).
+**Solar Escape** is a bare-metal assembly program designed to solve a complex route selection and resource management problem directly on the RISC-V processor architecture without any operating system overhead. It adheres strictly to standard RISC-V procedure calling conventions (all subroutines are leaf routines using temporary and argument registers) and bare-metal memory sectioning (ROM/RAM division).
 
 ### Mission Scenario
 
@@ -42,7 +42,6 @@ A bare-metal **RISC-V (RV32IM)** assembly simulation modeling fuel-constrained f
   <img src="docs/images/2.png" alt="Mathematical Requirements" width="49%">
   <br><br>
   <img src="docs/images/3.png" alt="Subroutine Calling Requirements" width="49%">
-  <img src="docs/images/4.png" alt="Reference C Architecture" width="49%">
 </p>
 </details>
 
@@ -136,8 +135,7 @@ All subroutines strictly adhere to the standard RISC-V Application Binary Interf
 │   └── images/                    # Mission briefing and assignment specifications
 │       ├── 1.png                  # Background and operational scenario
 │       ├── 2.png                  # Mathematical formulas and fuel constraints
-│       ├── 3.png                  # Procedure calling requirements & output targets
-│       └── 4.png                  # Reference C architecture & submission notes
+│       └── 3.png                  # Procedure calling requirements & output targets
 └── src/
     └── flight_navigator.s         # Clean, thoroughly annotated RV32IM assembly source
 ```

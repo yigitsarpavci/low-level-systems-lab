@@ -105,7 +105,7 @@ In `src/hazard_analysis.s`, placing `lw x7, 4(x5)` (`0x0042A383` at `0x80000020`
 | Cycle Window | `lw x7, 4(x5)` (`0x80000020`) | `add x9, x7, x7` (`0x80000024`) | Hazard & Forwarding Control Signals |
 | :--- | :--- | :--- | :--- |
 | **`320–330 ps` (`324 ps`)** | **Execute (`E`)**: `ResultSrcE[0] = 1`, `RdE = 0x07` | **Decode (`D`)**: `Rs1D = 0x07`, `Rs2D = 0x07` | **`StallF = 1`, `StallD = 1`, `FlushE = 1`** (Front-end stalled, bubble inserted into `E`) |
-| **`330–340 ps`** | **Memory (`M`)**: `ReadDataM` fetched from data memory | **Decode (`D`)** *(held for 2nd cycle)* | `PCE = 0x00000000` (`InstrE = 0x00000013` bubble), `StallF = 0`, `StallD = 0`, `FlushE = 0` |
+| **`330–340 ps`** | **Memory (`M`)**: `ReadDataM` fetched from data memory | **Decode (`D`)** *(held for 2nd cycle)* | `RdE = Rs1E = Rs2E = 0x00` (bubble in `E`, `PCE = 0x80000024`), `StallF = 0`, `StallD = 0`, `FlushE = 0` |
 | **`340–350 ps`** | **Writeback (`W`)**: `ResultW = 0x000008AE` (`2222`) | **Execute (`E`)**: `Rs1E = 0x07`, `Rs2E = 0x07` | **`ForwardAE = 2'b01`, `ForwardBE = 2'b01`** (`ResultW` forwarded -> `IEUResultE = 0x0000115C = 4444`) |
 
 <p align="center">

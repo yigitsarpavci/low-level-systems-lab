@@ -40,7 +40,7 @@ A high-performance **Inter-Process Communication (IPC)** engine and autonomous g
 
 The primary objective of this project is to architect and implement an asynchronous, event-driven input subsystem for an interactive terminal game running at **60 FPS**. Instead of traditional synchronous keyboard polling, the game engine is decoupled from user input through an autonomous IPC hierarchy composed of:
 
-1. **Non-blocking Named Pipes (FIFOs)** for bidirectional character-stream command dispatch.
+1. **Non-blocking Named Pipes (FIFOs)** for one-way character-stream command dispatch (scripts and workers write, the game reads).
 2. **POSIX Signals** (`SIGUSR1`, `SIGTERM`) for out-of-band asynchronous state toggling.
 3. **Runtime Dynamic Library Loading** (`dlopen`, `dlsym`, `dlclose`) ensuring complete binary decoupling.
 4. **Asynchronous Process Orchestration** (`fork`, `execl`) executing isolated task workers.
@@ -187,7 +187,7 @@ Named pipes in Unix typically block when readers open an empty pipe or when writ
 
 - **Non-Blocking File Descriptors:** Created via `mkfifo(path, 0666)` and opened with `O_NONBLOCK`.
 - **The `O_RDWR` Idiom:** By opening the FIFO with `O_RDWR | O_NONBLOCK`, the reading process also holds a write descriptor on the pipe. As a result, when external writing scripts disconnect, the descriptor never observes an EOF condition (`read() == 0`), eliminating spin-loop CPU saturation.
-- **Atomic Single-Byte Streaming:** Commands are processed one byte at a time, mapping control tokens (`u`, `d`, `l`, `r`, `f`, `s`, `g`) or numerical worker returns (`0`–`9`) into discrete operation enums.
+- **Atomic Single-Byte Streaming:** Commands are processed one byte at a time, mapping control tokens (`u`, `d`, `l`, `r`, `f`, `s`, `g`) or numerical worker returns (`0`–`8`) into discrete operation enums.
 
 ### 3. Concurrent Worker Lifecycle (`fork` / `exec`)
 
@@ -265,7 +265,7 @@ The game scenario is won automatically by `implementation/ctl.sh`:
     │   └── level01.txt                     # Celestial sector level map
     └── implementation/                     # IPC & Automation Layer (my code)
         ├── fifo_management.h               # Shared library exported interface
-        ├── fifo_management.c               # Non-blocking FIFO read/write engine
+        ├── fifo_management.c               # Non-blocking FIFO reader
         ├── input_student.h                 # Input subsystem header
         ├── input_student.c                 # dlopen, signal, ring buffer, and polling
         ├── shield.c                        # Dedicated shield worker process
@@ -287,7 +287,7 @@ sudo apt install build-essential libncurses-dev
 
 - **Compiler:** GCC 11+ or Clang (supporting C99 / C11)
 - **Libraries:** `libncurses` (terminal graphics), `libdl` (dynamic library loader)
-- **Utilities:** GNU Make, Bash 4+, unzip
+- **Utilities:** GNU Make, Bash 4+, zip (for `make pack`)
 
 ---
 

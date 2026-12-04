@@ -39,9 +39,9 @@ pack: clean
 help:
 	@echo "Space Shooter Build & Simulation Management"
 	@echo "--------------------------------------------------------"
-	@echo "  make / make fifo     - Build game with student IPC & FIFO subsystem"
+	@echo "  make / make fifo     - Build game with the IPC & FIFO subsystem"
 	@echo "  make keyboard        - Build game with keyboard input source"
-	@echo "  make run             - Run autonomous simulation with winning ctl.sh"
+	@echo "  make run             - Run autonomous simulation with the winning ctl.sh"
 	@echo "  make run-keyboard    - Run interactive keyboard session"
-	@echo "  make pack            - Re-package implementation into submission zip"
+	@echo "  make pack            - Re-package implementation into a zip"
 	@echo "  make clean           - Remove all build and runtime artifacts"

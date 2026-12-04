@@ -4,7 +4,7 @@
 [![Security: CodeQL](https://img.shields.io/badge/security-CodeQL%20%7C%20Dependabot-success?logo=github)](https://github.com/yigitsarpavci/low-level-systems-lab/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Eight systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RISC-V pathfinding on the Spike simulator, a C11 shell, CoreMark compiler-flag profiling on Apple Silicon (ARM64) with a RISC-V ISA extension analysis, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, a POSIX IPC game subsystem built on FIFOs, signals, and `dlopen` hot-swapping, and a multithreaded `pthread` bank transaction engine with checkpoint barriers and deterministic serial replay verification. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the shell against reference outputs and runs the IPC subsystem's 443 checks and the bank engine's 278 checks (721 C test checks total); the RISC-V, Verilator, and CoreMark studies need their simulators or host toolchain and are reproduced locally.
+Eight systems and architecture projects in one repository: a CPU scheduler in x86-64 assembly that talks to Linux through raw syscalls (no libc), bare-metal RISC-V pathfinding on the Spike simulator, a C11 command interpreter, CoreMark compiler-flag profiling on Apple Silicon (ARM64) with a RISC-V ISA extension analysis, a 5-stage RISC-V pipeline hazard study in Verilator, an RTL study of the CORE-V Wally L1 caches with an L2 design proposal, a POSIX IPC game subsystem built on FIFOs, signals, and `dlopen` hot-swapping, and a multithreaded `pthread` bank transaction engine with checkpoint barriers and deterministic serial replay verification. The modules began as Boğaziçi University coursework. CI assembles and grades the scheduler and the interpreter against reference outputs and runs the IPC subsystem's 443 checks and the bank engine's 278 checks (721 C test checks total); the RISC-V, Verilator, and CoreMark studies need their simulators or host toolchain and are reproduced locally.
 
 ---
 
@@ -13,7 +13,7 @@ Eight systems and architecture projects in one repository: a CPU scheduler in x8
 ```bash
 make -C 08-pthread-bank-transaction-engine test # Pthread bank engine + replay tests (278 checks)
 make -C 07-linux-ipc-game-subsystem test        # POSIX IPC tests (needs gcc + libncurses-dev)
-cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference grader
+cd 03-unix-command-interpreter && make && make grade   # C11 interpreter + reference grader
 ```
 
 ---
@@ -24,7 +24,7 @@ cd 03-unix-command-interpreter && make && make grade   # C11 shell + reference g
 |---|---|---|---|
 | **[01. Zero-Libc x86-64 CPU Scheduler](./01-x86-64-cpu-scheduler)** | x86-64 GNU Assembly | Linux Kernel (Direct Syscalls) | FCFS, SJF, SRTF, Priority First, Round Robin |
 | **[02. Bare-Metal RISC-V Navigator](./02-bare-metal-riscv-simulator)** | RISC-V Assembly (RV32I + M) | Spike ISA Simulator (Bare-Metal) | Custom Linker Script (`.ld`), Calling Conventions, Greedy Routing |
-| **[03. Unix Command Interpreter](./03-unix-command-interpreter)** | C11, POSIX | Linux / Unix | Recursive Descent Parser, Grammar Backtracking, State Execution |
+| **[03. Unix Command Interpreter](./03-unix-command-interpreter)** | C11, POSIX | Linux / Unix | Backtracking Grammar Parser, State Execution |
 | **[04. CoreMark Performance Profiling](./04-coremark-performance-profiling)** | C, Python, Clang/LLVM | Apple Silicon (M2 ARM64) | Compiler Flags (`-O0` to `-Ofast`), CoreMark/MHz, RISC-V ISA Extension Analysis |
 | **[05. RISC-V Pipeline & Hazard Analysis](./05-riscv-pipeline-hazard-analysis)** | RISC-V Assembly (RV32I), SystemVerilog | Verilator & GTKWave | 5-Stage Pipeline, Data Forwarding, Load-Use Stalls, Jump Flushing |
 | **[06. RISC-V Cache & Memory Hierarchy Analysis](./06-riscv-cache-hierarchy-analysis)** | RISC-V (RV32GC), SystemVerilog RTL | CORE-V Wally | Harvard L1 `I$`/`D$`, Write-Back vs. Write-Through, Unified PIPT L2 Design |
